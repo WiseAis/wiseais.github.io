@@ -1,4 +1,4 @@
-import { tohumlu, azHareket } from "../lib/rastgele.js?v=20261127a";
+import { tohumlu, azHareket } from "../lib/rastgele.js?v=20261206a";
 
 const YILDIZ_SAYISI = 54;
 const TOHUM = 20261124;
@@ -102,11 +102,16 @@ class GokAtmosfer extends HTMLElement {
     }, BOYUT_BEKLE_MS);
   }
 
+  _mobilKisitli() {
+    return window.innerWidth <= 760 || matchMedia("(pointer: coarse)").matches;
+  }
+
   _boyutlandir() {
     if (!this._tuval || !this._ctx) return;
     const g = Math.max(1, Math.round(this.clientWidth || window.innerWidth));
     const y = Math.max(1, Math.round(this.clientHeight || window.innerHeight));
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
+
+    const dpr = this._mobilKisitli() ? 1 : Math.min(2, window.devicePixelRatio || 1);
     const tuvalG = Math.round(g * dpr);
     const tuvalY = Math.round(y * dpr);
 
@@ -145,7 +150,13 @@ class GokAtmosfer extends HTMLElement {
   }
 
   _adim(simdi) {
-    const dt = Math.min(0.1, Math.max(0, (simdi - this._sonZaman) / 1000));
+    const gecen = simdi - this._sonZaman;
+
+    if (this._mobilKisitli() && gecen < 33) {
+      this._raf = requestAnimationFrame(this._adimBagli);
+      return;
+    }
+    const dt = Math.min(0.1, Math.max(0, gecen / 1000));
     this._sonZaman = simdi;
     this._gecen += dt;
     this._ciz(this._gecen, false);

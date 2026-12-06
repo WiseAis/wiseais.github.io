@@ -1,4 +1,4 @@
-import { tohumlu, azHareket } from "../lib/rastgele.js?v=20261127a";
+import { tohumlu, azHareket } from "../lib/rastgele.js?v=20261206a";
 
 const GAUSS_BOY = 1 << 16;
 const DARBE_MS = 1050;
@@ -337,12 +337,24 @@ class IstifTuvali extends TemelOge {
     });
     this._gozcu.observe(this);
 
-    let zaman;
+    this._boyutZamanlayici = null;
+    this._ilkKuruldu = false;
     this._boyutGozcu = new ResizeObserver(() => {
-      clearTimeout(zaman);
-      zaman = setTimeout(() => this.kur(), 160);
+      if (!this._ilkKuruldu) {
+        this._ilkKuruldu = true;
+        this.kur();
+        return;
+      }
+      clearTimeout(this._boyutZamanlayici);
+      this._boyutZamanlayici = setTimeout(() => this.kur(), 160);
     });
     this._boyutGozcu.observe(this);
+
+    const ilkKutu = this.getBoundingClientRect();
+    if (ilkKutu.width > 0 && ilkKutu.height > 0 && !this._ilkKuruldu) {
+      this._ilkKuruldu = true;
+      this.kur();
+    }
 
     this._gorunurlukDegisti = () => this._durumEslestir();
     document.addEventListener("visibilitychange", this._gorunurlukDegisti);
@@ -365,6 +377,9 @@ class IstifTuvali extends TemelOge {
 
   disconnectedCallback() {
     cancelAnimationFrame(this._raf);
+    clearTimeout(this._boyutZamanlayici);
+    this._boyutZamanlayici = null;
+    this._ilkKuruldu = false;
     this._canliDurdur();
     this._clipNotTemizle(false);
     this._gozcu?.disconnect();
@@ -472,12 +487,31 @@ class IstifTuvali extends TemelOge {
       kc.fillRect(238, 0, 18, 16);
       return kt;
     });
+
+    const yildizRenkler = [
+      [191, 217, 255],
+      [255, 209, 158],
+      [255, 247, 235],
+    ];
+    this._yildizSpritelar = yildizRenkler.map(([r, g, b]) => {
+      const yt = document.createElement("canvas");
+      yt.width = 64;
+      yt.height = 64;
+      const yc = yt.getContext("2d");
+      const yg = yc.createRadialGradient(32, 32, 0, 32, 32, 32);
+      yg.addColorStop(0, `rgba(${r},${g},${b},1)`);
+      yg.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      yc.fillStyle = yg;
+      yc.fillRect(0, 0, 64, 64);
+      return yt;
+    });
   }
 
   async kur() {
     const kutu = this.getBoundingClientRect();
     if (!kutu.width || !kutu.height) return;
-    const olcek = Math.min(1, 760 / kutu.width);
+
+    const olcek = kutu.width < 600 ? Math.min(1.2, 460 / kutu.width) : Math.min(1, 760 / kutu.width);
     const G = Math.max(240, Math.round(kutu.width * olcek));
     const Y = Math.max(160, Math.round(kutu.height * olcek));
     const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -497,6 +531,7 @@ class IstifTuvali extends TemelOge {
     if (this._G === G && this._Y === Y && this._sinyal) {
       return;
     }
+    const kurSira = (this._kurSira = (this._kurSira || 0) + 1);
     this._G = G;
     this._Y = Y;
     this._tuval.width = G;
@@ -510,6 +545,7 @@ class IstifTuvali extends TemelOge {
     this._tabanCtx = this._tabanTuval.getContext("2d");
 
     await this._sinyalUret();
+    if (kurSira !== this._kurSira || !this.isConnected) return;
     this.basla();
   }
 
@@ -563,8 +599,9 @@ class IstifTuvali extends TemelOge {
       const parlak = Math.pow(rnd(), 9) * 2.4 + 0.12;
       const sigma = 0.55 + parlak * 0.75;
       const renk = rnd();
-      const [cr, cg, cb] = renk < 0.2 ? [0.75, 0.85, 1] : renk > 0.85 ? [1, 0.82, 0.62] : [1, 0.97, 0.92];
-      yildizlar.push({ x, y, parlak, sigma, cr, cg, cb });
+      const renkTip = renk < 0.2 ? 0 : renk > 0.85 ? 1 : 2;
+      const [cr, cg, cb] = renkTip === 0 ? [0.75, 0.85, 1] : renkTip === 1 ? [1, 0.82, 0.62] : [1, 0.97, 0.92];
+      yildizlar.push({ x, y, parlak, sigma, cr, cg, cb, renkTip });
       const yaricap = Math.ceil(sigma * 3);
       for (let dy = -yaricap; dy <= yaricap; dy++) {
         const py = Math.round(y) + dy;
@@ -584,7 +621,18 @@ class IstifTuvali extends TemelOge {
 
     const metin = this.getAttribute("metin");
     if (metin) {
-      const boy = Math.round(Math.min(Y * 0.36, G * 0.2));
+      const cssG = this._cssG || G;
+      const cssY = this._cssY || Y;
+      const dar = cssG < 600;
+
+      const kisa = cssY < 480;
+      const darVeyaKisa = dar || kisa;
+      const boy = kisa
+        ? Math.round(Math.min(Y * 0.26, G * 0.14))
+        : dar
+          ? Math.round(Math.min(Y * 0.34, G * 0.23))
+          : Math.round(Math.min(Y * 0.36, G * 0.2));
+      const yMerkez = Y * (kisa ? 0.37 : 0.47);
       const font = `italic 340 ${boy}px Fraunces`;
       try {
         await document.fonts.load(font, metin);
@@ -597,15 +645,47 @@ class IstifTuvali extends TemelOge {
       c.textAlign = "center";
       c.textBaseline = "middle";
       c.fillStyle = "#fff";
-      c.filter = "blur(0.6px)";
-      c.fillText(metin, G / 2, Y * 0.47);
+      c.filter = darVeyaKisa ? "blur(0.25px)" : "blur(0.6px)";
+      c.fillText(metin, G / 2, yMerkez);
       const alfa = c.getImageData(0, 0, G, Y).data;
+
+      if (darVeyaKisa) {
+        const yYari = boy * 0.72;
+        const xYari = Math.min(G * 0.44, boy * 2.1);
+        const cx = G * 0.5;
+        const yBas = Math.max(0, Math.floor(yMerkez - yYari));
+        const yBit = Math.min(Y, Math.ceil(yMerkez + yYari));
+        const xBas = Math.max(0, Math.floor(cx - xYari));
+        const xBit = Math.min(G, Math.ceil(cx + xYari));
+        for (let py = yBas; py < yBit; py++) {
+          const dy = (py - yMerkez) / yYari;
+          const dy2 = dy * dy;
+          for (let px = xBas; px < xBit; px++) {
+            const dx = (px - cx) / xYari;
+            const d2 = dx * dx + dy2;
+            if (d2 >= 1) continue;
+            const maske = (1 - d2) * (1 - d2);
+            const k = 1 - 0.4 * maske;
+            const i = py * G + px;
+            R[i] -= nebR[i] * (1 - k);
+            Gr[i] -= nebG[i] * (1 - k);
+            B[i] -= nebB[i] * (1 - k);
+            nebR[i] *= k;
+            nebG[i] *= k;
+            nebB[i] *= k;
+          }
+        }
+      }
+
+      const sr = darVeyaKisa ? 0.84 : 0.62;
+      const sg = darVeyaKisa ? 0.82 : 0.6;
+      const sb = darVeyaKisa ? 0.79 : 0.57;
       for (let i = 0; i < N; i++) {
         const a = alfa[i * 4 + 3] / 255;
         if (!a) continue;
-        R[i] += a * 0.62;
-        Gr[i] += a * 0.6;
-        B[i] += a * 0.57;
+        R[i] += a * sr;
+        Gr[i] += a * sg;
+        B[i] += a * sb;
       }
     }
 
@@ -840,8 +920,10 @@ class IstifTuvali extends TemelOge {
       return;
     }
 
+    const dar = (this._cssG || this._G) < 600 || (this._cssY || this._Y) < 480;
     const adim = this._kare < 12 ? 1 : this._kare < 40 ? 2 : 4;
-    if (this._son && simdi - this._son < (this._kare < 12 ? 110 : 40)) {
+    const ilkAralik = dar ? 75 : 110;
+    if (this._son && simdi - this._son < (this._kare < 12 ? ilkAralik : 40)) {
       this._planla();
       return;
     }
@@ -879,18 +961,20 @@ class IstifTuvali extends TemelOge {
   _istifle(adet) {
     const tablo = gauss();
     const sigma = SIGMA_TABAN;
+    const renkSigma = sigma * 0.35;
+    const maske = GAUSS_BOY - 1;
     const [R, G, B] = this._sinyal;
     const [tR, tG, tB] = this._top;
     const N = R.length;
     for (let k = 0; k < adet; k++) {
       const o = (Math.random() * GAUSS_BOY) | 0;
-      const kanal = Math.random() < 0.5;
+      const renkCarpan = Math.random() < 0.5 ? renkSigma : -renkSigma;
       for (let i = 0; i < N; i++) {
-        const ortak = tablo[(o + i) & (GAUSS_BOY - 1)] * sigma;
-        const renk = tablo[(o + i * 7 + 11) & (GAUSS_BOY - 1)] * sigma * 0.35;
-        tR[i] += R[i] + ortak + (kanal ? renk : -renk);
+        const ortak = tablo[(o + i) & maske] * sigma;
+        const renk = tablo[(o + i * 7 + 11) & maske] * renkCarpan;
+        tR[i] += R[i] + ortak + renk;
         tG[i] += G[i] + ortak;
-        tB[i] += B[i] + ortak + (kanal ? -renk : renk);
+        tB[i] += B[i] + ortak - renk;
       }
       this._kare++;
     }
@@ -901,12 +985,21 @@ class IstifTuvali extends TemelOge {
   _ciz() {
     const [tR, tG, tB] = this._top;
     const d = this._resim.data;
-    const n = this._kare || 1;
+    const invN = 1 / (this._kare || 1);
     const N = tR.length;
     for (let i = 0, j = 0; i < N; i++, j += 4) {
-      d[j] = gerDeger(tR[i] / n);
-      d[j + 1] = gerDeger(tG[i] / n);
-      d[j + 2] = gerDeger(tB[i] / n);
+      let xr = tR[i] * invN + 0.04;
+      xr = xr > 0 ? xr * 1.9 : 0;
+      d[j] = (xr / (1 + xr * 0.55)) * 255;
+
+      let xg = tG[i] * invN + 0.04;
+      xg = xg > 0 ? xg * 1.9 : 0;
+      d[j + 1] = (xg / (1 + xg * 0.55)) * 255;
+
+      let xb = tB[i] * invN + 0.04;
+      xb = xb > 0 ? xb * 1.9 : 0;
+      d[j + 2] = (xb / (1 + xb * 0.55)) * 255;
+
       d[j + 3] = 255;
     }
     this._ctx.putImageData(this._resim, 0, 0);
@@ -917,12 +1010,19 @@ class IstifTuvali extends TemelOge {
   _canliBaslat() {
     if (this._canliRaf || azHareket() || !this._gorunur || !this._bitti || document.hidden) return;
     this._canliSon = performance.now();
+    const kisitli = () => (this._cssG || window.innerWidth) <= 760 || matchMedia("(pointer: coarse)").matches;
     const adim = (t) => {
       if (!this._gorunur || !this._bitti || document.hidden || azHareket()) {
         this._canliRaf = 0;
         return;
       }
-      const dt = Math.min(50, Math.max(0, t - this._canliSon));
+
+      const minAralik = kisitli() ? 33 : 0;
+      if (minAralik && t - this._canliSon < minAralik) {
+        this._canliRaf = requestAnimationFrame(adim);
+        return;
+      }
+      const dt = Math.min(80, Math.max(0, t - this._canliSon));
       this._canliSon = t;
       this._canliCiz(t, dt);
       this._canliRaf = requestAnimationFrame(adim);
@@ -963,14 +1063,10 @@ class IstifTuvali extends TemelOge {
       const titresim = Math.sin(t * s.w1 + s.faz) * Math.sin(t * s.w2 + s.faz * 1.7);
       const siddet = Math.max(0, titresim * 0.14 + 0.06);
       const r = Math.max(2, s.sigma * (2.6 + titresim * 0.35));
-      const grad = ctx.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
-      const cr = Math.round(s.cr * 255);
-      const cg = Math.round(s.cg * 255);
-      const cb = Math.round(s.cb * 255);
-      grad.addColorStop(0, `rgba(${cr},${cg},${cb},${(siddet * 0.72).toFixed(3)})`);
-      grad.addColorStop(1, `rgba(${cr},${cg},${cb},0)`);
-      ctx.fillStyle = grad;
-      ctx.fillRect(s.x - r, s.y - r, r * 2, r * 2);
+      const sprite = this._yildizSpritelar?.[s.renkTip] || this._yildizSpritelar?.[2];
+      if (!sprite) continue;
+      ctx.globalAlpha = siddet * 0.72;
+      ctx.drawImage(sprite, s.x - r, s.y - r, r * 2, r * 2);
     }
     ctx.restore();
 

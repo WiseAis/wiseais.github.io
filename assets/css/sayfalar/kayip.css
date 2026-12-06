@@ -204,6 +204,20 @@
   }
 }
 
+@media (max-width: 760px) {
+  .kayip-ipucu {
+    font-size: 0.72rem;
+  }
+}
+
+@media (pointer: coarse) {
+  .kayip {
+    -webkit-touch-callout: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .kayip istif-tuvali,
   .kayip-sayac b,

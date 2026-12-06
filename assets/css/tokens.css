@@ -55,3 +55,9 @@
   --sure: 420ms;
   --sure-uzun: 900ms;
 }
+
+@media (max-width: 760px) {
+  :root {
+    --t-mikro: 0.75rem;
+  }
+}

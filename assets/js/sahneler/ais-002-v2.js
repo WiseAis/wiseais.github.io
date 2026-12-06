@@ -1,4 +1,4 @@
-import { tohumlu, azHareket } from "../lib/rastgele.js?v=20261127a";
+import { tohumlu, azHareket } from "../lib/rastgele.js?v=20261206a";
 
 const KOK_IMG = "/assets/img/krallik/";
 const GALERI_IMG = "/assets/img/krallik/galeri/";
@@ -661,7 +661,11 @@ function ates(kok) {
     sozEl.classList.toggle("gorunur", sozGorunur);
   };
 
+  let aktifPointer = null;
+  let sonPointerAn = 0;
+
   const yak = (t) => {
+    sonPointerAn = performance.now();
     yandi = true;
     basili = false;
     dolum = 1;
@@ -693,8 +697,6 @@ function ates(kok) {
     }, 1500);
   };
 
-  let aktifPointer = null;
-  let sonPointerAn = 0;
   const tutBasla = (e) => {
     if (e.button && e.button !== 0) return;
     e.preventDefault();
@@ -720,7 +722,7 @@ function ates(kok) {
   };
 
   const onClickYedek = () => {
-    if (performance.now() - sonPointerAn < 400) return;
+    if (performance.now() - sonPointerAn < 500) return;
     sahne.etkilesimIsaretle();
     if (yandi) sondur();
     else if (az) {
@@ -730,6 +732,7 @@ function ates(kok) {
   };
 
   const tutBitir = (e) => {
+    sonPointerAn = performance.now();
     if (!basili) return;
     if (e && typeof e.pointerId === "number" && aktifPointer !== null && e.pointerId !== aktifPointer) return;
     basili = false;

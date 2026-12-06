@@ -158,6 +158,34 @@
   }
 }
 
+@media (max-width: 600px) {
+
+  .adim {
+    row-gap: var(--a-4);
+  }
+  .adim-metin {
+    display: contents;
+  }
+  .adim-metin > .adim-etiket {
+    order: -3;
+  }
+  .adim-metin > h2 {
+    order: -2;
+    margin-bottom: 0;
+  }
+  .adim-gorsel {
+    order: -1;
+  }
+}
+
+@media (pointer: coarse) {
+
+  .kapak-dizin a {
+    min-height: 44px;
+    align-items: center;
+  }
+}
+
 @media (max-width: 520px) {
 
   .kapak-dizin {
@@ -399,6 +427,7 @@
   height: auto;
   max-width: 82.8vw;
   max-height: calc(0.9 * (94vh - 4rem));
+  max-height: calc(0.9 * (94dvh - 4rem));
   object-fit: contain;
   background: var(--gok-0);
   border: 1px solid var(--cizgi);

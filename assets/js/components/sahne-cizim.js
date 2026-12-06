@@ -1,12 +1,12 @@
-import { azHareket } from "../lib/rastgele.js?v=20261127a";
+import { azHareket } from "../lib/rastgele.js?v=20261206a";
 
 const KAYIT = {
-  "ais-001": () => import("../sahneler/ais-001.js?v=20261127a"),
-  "ais-002": () => import("../sahneler/ais-002.js?v=20261127a"),
+  "ais-001": () => import("../sahneler/ais-001.js?v=20261206a"),
+  "ais-002": () => import("../sahneler/ais-002.js?v=20261206a"),
 
-  "ais-001-a": () => import("../sahneler/ais-001-a.js?v=20261127a"),
-  "ais-001-b": () => import("../sahneler/ais-001-b.js?v=20261127a"),
-  "ais-002-v2": () => import("../sahneler/ais-002-v2.js?v=20261127a"),
+  "ais-001-a": () => import("../sahneler/ais-001-a.js?v=20261206a"),
+  "ais-001-b": () => import("../sahneler/ais-001-b.js?v=20261206a"),
+  "ais-002-v2": () => import("../sahneler/ais-002-v2.js?v=20261206a"),
 };
 
 class SahneCizim extends HTMLElement {
@@ -25,6 +25,20 @@ class SahneCizim extends HTMLElement {
     if (!kur) return;
     this.classList.add("sahne", `sahne-${this.getAttribute("tur")}`);
     this._sahne = kur(this);
+
+    const svgEl = this.querySelector("svg[viewBox]");
+    if (svgEl && typeof ResizeObserver === "function") {
+      const guncelleOlcek = () => {
+        const vw = svgEl.viewBox?.baseVal?.width;
+        const w = svgEl.getBoundingClientRect().width;
+        if (vw > 0 && w > 0) {
+          this.style.setProperty("--svg-k", (w / vw).toFixed(3));
+        }
+      };
+      guncelleOlcek();
+      this._svgOlcu = new ResizeObserver(guncelleOlcek);
+      this._svgOlcu.observe(svgEl);
+    }
     if (!this._sahne?.adim) return;
     if (azHareket()) {
       this._sahne.adim(Number(this.getAttribute("dur")) || 6);
@@ -76,6 +90,8 @@ class SahneCizim extends HTMLElement {
     }
     this._gozcu?.disconnect();
     this._gozcu = null;
+    this._svgOlcu?.disconnect();
+    this._svgOlcu = null;
     if (this._durumEslestir) {
       document.removeEventListener("visibilitychange", this._durumEslestir);
       this._durumEslestir = null;

@@ -186,6 +186,14 @@ germe-foto {
   min-width: 0;
 }
 
+germe-foto > img {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 74svh;
+  object-fit: contain;
+}
+
 .gf-kare {
   position: relative;
   display: grid;
@@ -197,6 +205,7 @@ germe-foto {
   touch-action: pan-y;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
   transition: filter 360ms var(--egri);
 }
 
@@ -606,6 +615,7 @@ html.gf-tam-acik body {
   touch-action: none;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .gf-tam-sahne .gf-gorsel-katman img,
@@ -637,6 +647,7 @@ html.gf-tam-acik body {
   }
 
   .gf-kare,
+  germe-foto > img,
   .gf-gorsel-katman img,
   .gf-lineer-tuval {
     max-height: 54svh;
@@ -671,9 +682,25 @@ html.gf-tam-acik body {
     min-height: 44px;
   }
 
+  .gf-hud {
+    font-size: 0.72rem;
+  }
+
+  germe-foto.gf-kullanildi .gf-ipucu {
+    opacity: 0.78;
+  }
+
   .gg-uyari {
     top: calc(var(--ust-bar) + var(--a-2));
-    font-size: 0.625rem;
+    padding: 0 0.15rem 0 0.6rem;
+    font-size: 0.72rem;
+  }
+
+  .gg-at {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-grid;
+    place-items: center;
   }
 }
 

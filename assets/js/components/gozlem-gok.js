@@ -1,4 +1,4 @@
-import { azHareket } from "../lib/rastgele.js?v=20261127a";
+import { azHareket } from "../lib/rastgele.js?v=20261206a";
 
 const STARLINK_ILK_MIN_MS = 9500;
 const STARLINK_ILK_MAX_MS = 14000;

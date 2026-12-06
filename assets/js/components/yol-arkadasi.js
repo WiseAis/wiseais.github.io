@@ -1,5 +1,5 @@
-import { azHareket } from "../lib/rastgele.js?v=20261127a";
-import { oturum, oturumGuncelle } from "../lib/oturum.js?v=20261127a";
+import { azHareket } from "../lib/rastgele.js?v=20261206a";
+import { oturum, oturumGuncelle } from "../lib/oturum.js?v=20261206a";
 
 const UYKU_MS = 28000;
 const UCUS_MS = 1250;
@@ -1153,11 +1153,14 @@ export function yolArkadasi(ais) {
   const ekranlar = [...document.querySelectorAll("main > .ekran[data-ais-hedef]")];
   if (!ais || (!ekranlar.length && !okumaKipi)) return { evrimle: () => {}, konus: () => {} };
 
-  const boyut = () => ais.offsetWidth || Number(ais.getAttribute("boyut")) || 84;
+  const dar = () => matchMedia("(max-width: 760px), (max-height: 500px)").matches;
+  const boyut = () => ais.offsetWidth || (dar() ? 48 : Number(ais.getAttribute("boyut")) || 84);
 
   let olculenBoyut = boyut();
-  const dar = () => matchMedia("(max-width: 760px)").matches;
   const okumaGizli = () => okumaKipi && matchMedia("(max-width: 960px)").matches;
+  const ETKILESIMLI_SECICI = "button, a[href], input, summary, [role='button']";
+  const gorunumG = () => document.documentElement.clientWidth || innerWidth;
+  const gorunumY = () => document.documentElement.clientHeight || innerHeight;
   const soylendi = new Set();
   const gorunurEvler = new Set();
   const darbeZamanlayici = new WeakMap();
@@ -1185,6 +1188,36 @@ export function yolArkadasi(ais) {
   let atisZamanlari = [];
   let tutus = null;
   let sonAtis = 0;
+  let kaydirmaGecirgen = false;
+  let duraganGecirgen = false;
+  let kaydirmaGecirgenSayac = null;
+  let kaydirmaBitisSayac = null;
+  let kacisAnim = null;
+  const bekleyenDarSozler = [];
+  let bolumSira = 0;
+
+  const gecirgenUygula = () => {
+    ais.classList.toggle("gecirgen", dar() && !evde && !tutus && !fizik && (kaydirmaGecirgen || duraganGecirgen));
+  };
+
+  const etkilesimliCakisiyorMu = (p, b = olculenBoyut) => {
+    const vw = gorunumG();
+    const vh = gorunumY();
+    const k = { l: p.x, t: p.y, r: p.x + b, b: p.y + b };
+    for (const el of document.querySelectorAll(ETKILESIMLI_SECICI)) {
+      if (el === ais || ais.contains(el)) continue;
+      if (el.classList.contains("gf-kare")) continue;
+      if (el.closest(".ust, .ray, .atla, [hidden], .maskot, ais-maskot")) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) continue;
+      if (r.bottom <= 0 || r.top >= vh || r.right <= 0 || r.left >= vw) continue;
+      if (r.left >= k.r || r.right <= k.l || r.top >= k.b || r.bottom <= k.t) continue;
+      const cs = getComputedStyle(el);
+      if (cs.visibility === "hidden" || cs.pointerEvents === "none" || parseFloat(cs.opacity) <= 0.05) continue;
+      return true;
+    }
+    return false;
+  };
 
   let tikBastirBitis = 0;
   let tikBastirSayac = null;
@@ -1265,10 +1298,16 @@ export function yolArkadasi(ais) {
     if (oturum.evrildi40 || kare < 40 || evde || okumaKipi || (ais.getAttribute("faz") || "ais") !== "ais") return;
     oturumGuncelle({ evrildi40: true });
     evrimle("aisen", true);
-    konus("40 kare birikti. Pikselim yarıya indi; fırlatırken biraz daha saygı bekliyorum.", 6800);
+    const soz = "40 kare birikti. Pikselim yarıya indi; fırlatırken biraz daha saygı bekliyorum.";
+
+    if (dar()) {
+      darSozEkle(soz, true);
+      return;
+    }
+    konus(soz, 6800);
   };
 
-  const sinirla = (p, b = olculenBoyut) => noktaSinirla(p, b, innerWidth, innerHeight);
+  const sinirla = (p, b = olculenBoyut) => noktaSinirla(p, b, gorunumG(), gorunumY());
 
   const yerlestir = (p, r = egim, sinirlaUygula = true) => {
     const guvenliP = sinirlaUygula ? sinirla(p) : p;
@@ -1279,12 +1318,29 @@ export function yolArkadasi(ais) {
     ais.style.setProperty("--egim", guvenliR.toFixed(1));
   };
 
+  const darUstTunek = (b = olculenBoyut) => sinirla({ x: gorunumG() - b - 12, y: UST_PAY + 2 }, b);
+  const darAltTunek = (b = olculenBoyut) => sinirla({ x: gorunumG() - b - 12, y: gorunumY() - b - 20 }, b);
+
+  const darTunekSec = (b = olculenBoyut) => {
+    const ust = darUstTunek(b);
+    if (!etkilesimliCakisiyorMu(ust, b)) return { x: ust.x, y: ust.y, gecirgen: false };
+    const alt = darAltTunek(b);
+    if (!etkilesimliCakisiyorMu(alt, b)) return { x: alt.x, y: alt.y, gecirgen: false };
+    return { x: ust.x, y: ust.y, gecirgen: true };
+  };
+
   const tunek = (ekran) => {
     const b = boyut();
     olculenBoyut = b;
-
-    if (dar() && ekran.dataset.aisDar === "ust") return sinirla({ x: innerWidth - b - 12, y: UST_PAY + 12 }, b);
-    if (dar()) return sinirla({ x: innerWidth - b - 16, y: innerHeight - b - 20 }, b);
+    if (dar()) {
+      const secim = darTunekSec(b);
+      duraganGecirgen = secim.gecirgen;
+      gecirgenUygula();
+      return { x: secim.x, y: secim.y };
+    }
+    duraganGecirgen = false;
+    kaydirmaGecirgen = false;
+    gecirgenUygula();
     const hedef = ekran.matches(ekran.dataset.aisHedef) ? ekran : ekran.querySelector(ekran.dataset.aisHedef);
     const e = ekran.getBoundingClientRect();
     const h = (hedef || ekran).getBoundingClientRect();
@@ -1394,6 +1450,12 @@ export function yolArkadasi(ais) {
       evde = true;
       bekleyenKonus = null;
       bekleyenVaris = false;
+      kaydirmaGecirgen = false;
+      duraganGecirgen = false;
+      clearTimeout(kaydirmaGecirgenSayac);
+      clearTimeout(kaydirmaBitisSayac);
+      kacisAnim?.cancel();
+      kacisAnim = null;
       tutusuKapat();
       durdur();
       clearTimeout(ucusEgimSayac);
@@ -1404,7 +1466,7 @@ export function yolArkadasi(ais) {
       }
       balonuSustur();
       ais.classList.add("evde");
-      ais.classList.remove("konusuyor", "tutuluyor", "ezildi");
+      ais.classList.remove("konusuyor", "tutuluyor", "ezildi", "gecirgen");
       return;
     }
 
@@ -1495,6 +1557,8 @@ export function yolArkadasi(ais) {
   const ucur = (hedef, bitince, sureMs = UCUS_MS) => {
     clearTimeout(ucusEgimSayac);
     ucusEgimSayac = null;
+    kacisAnim?.cancel();
+    kacisAnim = null;
     ucus?.cancel();
     durdur();
     balonuSustur();
@@ -1562,16 +1626,68 @@ export function yolArkadasi(ais) {
     }
   };
 
-  const sozleriKur = (ekran) => {
+  const sozleriKur = (ekran, { koru = false } = {}) => {
     const liste = sozler(ekran);
-    const tikla = liste.length < 2 ? liste : ekran === ekranlar[0] ? liste.slice(1) : [...liste.slice(1), liste[0]];
+    if (dar()) {
+
+      const temizListe = bekleyenDarSozler.length
+        ? liste.filter((s) => !bekleyenDarSozler.includes(s))
+        : liste;
+      const tikla = [...bekleyenDarSozler, ...temizListe];
+      if (tikla.length) ais.dataset.sozler = JSON.stringify(tikla);
+      if (!koru) bolumSira = 0;
+      ais.siraAyarla?.(bekleyenDarSozler.length ? 0 : bolumSira);
+      return;
+    }
+    const tikla =
+      liste.length < 2
+        ? liste
+        : ekran === ekranlar[0]
+          ? liste.slice(1)
+          : [...liste.slice(1), liste[0]];
     if (tikla.length) ais.dataset.sozler = JSON.stringify(tikla);
   };
+
+  const darSozEkle = (soz, oncelikli = false) => {
+    if (!soz) return;
+    const mevcut = bekleyenDarSozler.indexOf(soz);
+    if (mevcut !== -1) {
+      if (oncelikli && mevcut > 0) {
+        bekleyenDarSozler.splice(mevcut, 1);
+        bekleyenDarSozler.unshift(soz);
+      } else {
+        return;
+      }
+    } else if (oncelikli) {
+      bekleyenDarSozler.unshift(soz);
+    } else {
+      bekleyenDarSozler.push(soz);
+    }
+    if (simdiki) {
+      sozleriKur(simdiki, { koru: true });
+    } else if (dar()) {
+      ais.dataset.sozler = JSON.stringify([...bekleyenDarSozler]);
+      ais.siraAyarla?.(0);
+    }
+  };
+
+  ais.addEventListener("konustu", (e) => {
+    if (!dar()) return;
+    const metin = e.detail?.metin;
+    const bekleyenIndeks = metin ? bekleyenDarSozler.indexOf(metin) : -1;
+    if (bekleyenIndeks !== -1) {
+      bekleyenDarSozler.splice(bekleyenIndeks, 1);
+      if (simdiki) sozleriKur(simdiki, { koru: true });
+      else ais.siraAyarla?.(0);
+      return;
+    }
+    bolumSira += 1;
+  });
 
   const ilkSoz = (ekran) => {
     if (soylendi.has(ekran.id)) return;
 
-    if (dar() && ekran.dataset.aisDar) return;
+    if (dar()) return;
     const ilk = sozler(ekran)[0];
     if (!ilk) return;
     soylendi.add(ekran.id);
@@ -1677,7 +1793,8 @@ export function yolArkadasi(ais) {
     } else if (gecti) {
       const soz = STARLINK_GECTI_SOZLERI[starlinkSira % STARLINK_GECTI_SOZLERI.length];
       starlinkSira += 1;
-      konus(soz);
+      if (dar()) darSozEkle(soz);
+      else konus(soz);
     }
   });
 
@@ -1691,6 +1808,61 @@ export function yolArkadasi(ais) {
     ekranlar.forEach((e) => gozcu.observe(e));
 
     if (!evde) ilkSoz(simdiki);
+
+    const kaydirmaBitti = () => {
+      clearTimeout(kaydirmaBitisSayac);
+      kaydirmaBitisSayac = null;
+      if (!dar() || evde || tutus || fizik || ucus || ais.classList.contains("tasindi")) return;
+      const b = boyut();
+      olculenBoyut = b;
+      const secim = darTunekSec(b);
+      duraganGecirgen = secim.gecirgen;
+      gecirgenUygula();
+      if (Math.hypot(secim.x - konum.x, secim.y - konum.y) > 4) {
+        const onceki = { x: konum.x, y: konum.y };
+        kacisAnim?.cancel();
+        kacisAnim = null;
+        if (!azHareket()) {
+          kacisAnim = ais.animate(
+            [
+              { transform: `translate(${onceki.x.toFixed(1)}px, ${onceki.y.toFixed(1)}px)` },
+              { transform: `translate(${secim.x.toFixed(1)}px, ${secim.y.toFixed(1)}px)` },
+            ],
+            { duration: 220, easing: "cubic-bezier(0.22, 1, 0.36, 1)" },
+          );
+          kacisAnim.onfinish = () => {
+            kacisAnim = null;
+          };
+          kacisAnim.oncancel = () => {
+            kacisAnim = null;
+          };
+        }
+        yerlestir({ x: secim.x, y: secim.y }, 0);
+        ais.balonuYerlestir?.();
+      }
+    };
+
+    addEventListener(
+      "scroll",
+      () => {
+        if (!dar() || evde || tutus || fizik) return;
+        if (etkilesimliCakisiyorMu(konum, olculenBoyut)) {
+          kaydirmaGecirgen = true;
+          gecirgenUygula();
+          clearTimeout(kaydirmaGecirgenSayac);
+          kaydirmaGecirgenSayac = setTimeout(() => {
+            kaydirmaGecirgen = false;
+            gecirgenUygula();
+          }, 500);
+        }
+        clearTimeout(kaydirmaBitisSayac);
+        kaydirmaBitisSayac = setTimeout(kaydirmaBitti, 150);
+      },
+      { passive: true },
+    );
+    addEventListener("scrollend", () => {
+      if (dar()) kaydirmaBitti();
+    });
   }
 
   const metinKabugu = (el) => {
@@ -1816,6 +1988,12 @@ export function yolArkadasi(ais) {
 
   addEventListener("resize", () => {
     olculenBoyut = boyut();
+    if (simdiki) sozleriKur(simdiki, { koru: true });
+    if (!dar()) {
+      kaydirmaGecirgen = false;
+      duraganGecirgen = false;
+      gecirgenUygula();
+    }
     if (okumaKipi) evdeGuncelle();
     if (evde) return;
     if (fizik) {
@@ -1913,7 +2091,9 @@ export function yolArkadasi(ais) {
       ais.classList.remove("uyuyor");
       if (ilkUyanis && !evde && !okumaKipi && !uykudanEtkilesim) {
         ilkUyanis = false;
-        konus("Uyumuyordum. Uzun pozlamadaydım.");
+        const soz = "Uyumuyordum. Uzun pozlamadaydım.";
+        if (dar()) darSozEkle(soz);
+        else konus(soz);
       }
     }
     uykudanEtkilesim = false;
@@ -1947,6 +2127,11 @@ export function yolArkadasi(ais) {
       ucus = null;
       yerlestir(p, egim);
     }
+    kacisAnim?.cancel();
+    kacisAnim = null;
+    kaydirmaGecirgen = false;
+    duraganGecirgen = false;
+    ais.classList.remove("gecirgen");
     durdur();
     tutus = {
       id: e.pointerId,

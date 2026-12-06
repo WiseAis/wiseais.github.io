@@ -1,7 +1,11 @@
-import { tohumlu, azHareket } from "../lib/rastgele.js?v=20261127a";
-import { el } from "../lib/svg.js?v=20261127a";
+import { tohumlu, azHareket } from "../lib/rastgele.js?v=20261206a";
+import { el } from "../lib/svg.js?v=20261206a";
 
 let sayac = 0;
+
+const darEkran = () => typeof matchMedia === "function" && matchMedia("(max-width: 760px), (max-height: 500px)").matches;
+const gorunumGenislik = () => document.documentElement?.clientWidth || innerWidth;
+const gorunumYukseklik = () => document.documentElement?.clientHeight || innerHeight;
 
 const YUZ = {
   sol: { x: -13, y: -6, g: 6, y2: 8 },
@@ -317,7 +321,8 @@ class AisMaskot extends HTMLElement {
   _ciz() {
     const boyut = Number(this.getAttribute("boyut")) || 96;
     const id = `m${++sayac}`;
-    this.style.setProperty("--boyut", `${boyut}px`);
+
+    this.style.setProperty("--maskot-boyut", `${boyut}px`);
     this.dataset.faz = this.faz;
     this.setAttribute("aria-label", ETIKET[this.faz]);
 
@@ -418,7 +423,7 @@ class AisMaskot extends HTMLElement {
   }
 }
 
-const ONEMLI = "a[href], button, summary, h1, h2, h3, p, figcaption, label, input, [role='button'], [tabindex]";
+const ONEMLI = "a[href], button, summary, h1, h2, h3, p, figcaption, label, input, .evrim-olcek, [role='button'], [tabindex]";
 
 function maskotKutusu(maskot) {
   const k = maskot.getBoundingClientRect();
@@ -443,17 +448,23 @@ function maskotKutusu(maskot) {
 
 function balonuKacir(maskot, balon, olcuKayit) {
   if (!maskot.isConnected) return;
+  const vw = gorunumGenislik();
+  const vh = gorunumYukseklik();
   const { k, mk } = maskotKutusu(maskot);
-  if (!k.width || k.bottom < 0 || k.top > innerHeight) return;
+  if (!k.width || k.bottom < 0 || k.top > vh) return;
 
   balon.classList.remove("serbest", "takip");
   for (const ozellik of ["left", "right", "top", "bottom", "max-width", "--tx"]) balon.style.removeProperty(ozellik);
+
+  balon.style.left = `${Math.round(-k.left)}px`;
+  balon.style.right = "auto";
+  balon.style.setProperty("--tx", "0px");
 
   const onemli = [];
   for (const e of document.querySelectorAll(ONEMLI)) {
     if (e === document.body || e.closest(".maskot, ais-maskot")) continue;
     const r = e.getBoundingClientRect();
-    if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth) {
+    if (r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < vh && r.right > 0 && r.left < vw) {
       onemli.push(r);
     }
   }
@@ -467,11 +478,24 @@ function balonuKacir(maskot, balon, olcuKayit) {
 
   const vp = {
     left: KENAR,
-    right: Math.max(KENAR + 1, innerWidth - KENAR),
+    right: Math.max(KENAR + 1, vw - KENAR),
     top: KENAR,
-    bottom: Math.max(KENAR + 1, innerHeight - KENAR),
+    bottom: Math.max(KENAR + 1, vh - KENAR),
   };
-  const ustBar = { left: 0, right: innerWidth, top: 0, bottom: 64 };
+
+  const ipucuKap = maskot.closest(".ipucu");
+  const ipucuR = ipucuKap ? ipucuKap.getBoundingClientRect() : null;
+  const sinir =
+    ipucuR && ipucuR.width > 120 && ipucuR.height > 80
+      ? {
+          left: Math.max(vp.left, ipucuR.left + 8),
+          right: Math.min(vp.right, ipucuR.right - 8),
+          top: Math.max(vp.top, ipucuR.top + 8),
+          bottom: Math.min(vp.bottom, ipucuR.bottom - 8),
+        }
+      : vp;
+  const gecerliSinir = sinir.right - sinir.left >= 120 && sinir.bottom - sinir.top >= 48 ? sinir : vp;
+  const ustBar = { left: 0, right: vw, top: 0, bottom: 64 };
   const mkGuvenli = { left: mk.left - 4, top: mk.top - 4, right: mk.right + 4, bottom: mk.bottom + 4 };
   const sonuc = [];
   const olculer = [];
@@ -491,7 +515,7 @@ function balonuKacir(maskot, balon, olcuKayit) {
         const t = alta ? k.bottom + PAY : k.top - PAY - h;
         const kutu = { l, t, r: l + w, b: t + h };
         const maskotCak = kesisim(kutu, mk);
-        const disari = Math.max(0, w * h - kesisim(kutu, vp));
+        const disari = Math.max(0, w * h - kesisim(kutu, gecerliSinir));
         const ustCak = kesisim(kutu, ustBar);
         const metinCak = onemli.reduce((n, r) => n + kesisim(kutu, r), 0);
         const gecerli = maskotCak === 0 && disari <= 0.5;
@@ -500,9 +524,13 @@ function balonuKacir(maskot, balon, olcuKayit) {
       }
     }
   }
+  const geciciTemizle = () => {
+    for (const ozellik of ["left", "right", "top", "bottom", "--tx"]) balon.style.removeProperty(ozellik);
+  };
 
   const en = sonuc.reduce((a, b) => (b.ceza < a.ceza - 1 ? b : a));
   if (en.gecerli && en.ceza <= 1) {
+    geciciTemizle();
     balon.style.maxWidth = en.g;
     balon.classList.toggle("sola", en.sola);
     balon.classList.toggle("alta", en.alta);
@@ -515,10 +543,10 @@ function balonuKacir(maskot, balon, olcuKayit) {
 
   let secim = null;
   for (const { g, w, h, gi } of olculer) {
-    const maxL = Math.max(vp.left, vp.right - w);
-    const maxT = Math.max(vp.top, vp.bottom - h);
-    const sinirL = (x) => Math.max(vp.left, Math.min(maxL, x));
-    const sinirT = (y) => Math.max(vp.top, Math.min(maxT, y));
+    const maxL = Math.max(gecerliSinir.left, gecerliSinir.right - w);
+    const maxT = Math.max(gecerliSinir.top, gecerliSinir.bottom - h);
+    const sinirL = (x) => Math.max(gecerliSinir.left, Math.min(maxL, x));
+    const sinirT = (y) => Math.max(gecerliSinir.top, Math.min(maxT, y));
 
     const xs = [];
     const xEkle = (x) => {
@@ -527,38 +555,38 @@ function balonuKacir(maskot, balon, olcuKayit) {
     xEkle(sinirL(cx - w / 2));
     xEkle(sinirL(cx - 0.12 * w));
     xEkle(sinirL(cx + 0.12 * w - w));
-    xEkle(vp.left);
+    xEkle(gecerliSinir.left);
     xEkle(maxL);
 
     const adaylar = [];
     const ustT = mk.top - SERBEST_PAY - h;
-    if (ustT >= vp.top) {
+    if (ustT >= gecerliSinir.top) {
       for (const l of xs) adaylar.push([l, ustT]);
     }
     const altT = mk.bottom + SERBEST_PAY;
-    if (altT + h <= vp.bottom) {
+    if (altT + h <= gecerliSinir.bottom) {
       for (const l of xs) adaylar.push([l, altT]);
     }
     const solL = mk.left - SERBEST_PAY - w;
-    if (solL >= vp.left) {
+    if (solL >= gecerliSinir.left) {
       for (const t of [sinirT(cy - h / 2), sinirT(mk.top), sinirT(mk.bottom - h)]) adaylar.push([solL, t]);
     }
     const sagL = mk.right + SERBEST_PAY;
-    if (sagL + w <= vp.right) {
+    if (sagL + w <= gecerliSinir.right) {
       for (const t of [sinirT(cy - h / 2), sinirT(mk.top), sinirT(mk.bottom - h)]) adaylar.push([sagL, t]);
     }
     const taramaX = [];
-    for (const x of [sinirL(cx - w / 2), vp.left, maxL]) {
+    for (const x of [sinirL(cx - w / 2), gecerliSinir.left, maxL]) {
       if (!taramaX.some((v) => Math.abs(v - x) < 2)) taramaX.push(x);
     }
     for (const l of taramaX) {
-      for (let t = vp.top; t <= maxT; t += 16) adaylar.push([l, t]);
+      for (let t = gecerliSinir.top; t <= maxT; t += 16) adaylar.push([l, t]);
     }
 
     for (const [l, t] of adaylar) {
       const kutu = { l, t, r: l + w, b: t + h };
       if (kesisim(kutu, mk) > 0) continue;
-      if (Math.max(0, w * h - kesisim(kutu, vp)) > 0.5) continue;
+      if (Math.max(0, w * h - kesisim(kutu, gecerliSinir)) > 0.5) continue;
       const guvenliCak = kesisim(kutu, mkGuvenli);
       const ustCak = kesisim(kutu, ustBar);
       const metinCak = onemli.reduce((n, r) => n + kesisim(kutu, r), 0);
@@ -590,6 +618,7 @@ function balonuKacir(maskot, balon, olcuKayit) {
     return;
   }
 
+  geciciTemizle();
   balon.style.maxWidth = en.g;
   balon.classList.toggle("sola", en.sola);
   balon.classList.toggle("alta", en.alta);
@@ -614,6 +643,7 @@ export function konusmayiKur(maskot, yedekSozler) {
   let sonKacis = 0;
   let otomatikZaman = 0;
   let otomatikGozcu = null;
+  let balonScrollY = 0;
 
   const sonOlcu = { w: 0, h: 0 };
 
@@ -640,8 +670,25 @@ export function konusmayiKur(maskot, yedekSozler) {
     calistir();
   };
 
-  addEventListener("scroll", kacisiPlanla, { passive: true });
+  const kaydirincaKapat = () => {
+    if (darEkran() && maskot.classList.contains("konusuyor") && !balon.classList.contains("takip")) {
+      if (Math.abs(window.scrollY - balonScrollY) > 12) {
+        balonuKapat();
+        return;
+      }
+    }
+    kacisiPlanla();
+  };
+
+  const disariDokun = (e) => {
+    if (!darEkran() || !maskot.classList.contains("konusuyor")) return;
+    if (e.target instanceof Node && maskot.contains(e.target)) return;
+    balonuKapat();
+  };
+
+  addEventListener("scroll", kaydirincaKapat, { passive: true });
   addEventListener("resize", kacisiPlanla, { passive: true });
+  document.addEventListener("pointerdown", disariDokun, { passive: true });
 
   const sozler = () => {
     try {
@@ -672,6 +719,12 @@ export function konusmayiKur(maskot, yedekSozler) {
   maskot._konusmaTemizle = temizle;
   maskot.sustur = temizle;
   maskot.balonuKapat = balonuKapat;
+  maskot.siraAyarla = (n = 0) => {
+    sira = Math.max(0, Number(n) || 0);
+  };
+  maskot.siraSifirla = () => {
+    sira = 0;
+  };
 
   maskot.balonuYerlestir = () => {
     if (!maskot.classList.contains("konusuyor") || !maskot.isConnected) return;
@@ -680,24 +733,26 @@ export function konusmayiKur(maskot, yedekSozler) {
 
   maskot.balonuTakipEt = (x, y, b) => {
     if (!maskot.classList.contains("konusuyor") || !sonOlcu.w || !sonOlcu.h) return;
+    const vw = gorunumGenislik();
+    const vh = gorunumYukseklik();
     const w = sonOlcu.w;
     const h = sonOlcu.h;
     const kenar = 8;
     const pay = 14;
-    const maxL = Math.max(kenar, innerWidth - w - kenar);
-    const maxT = Math.max(kenar, innerHeight - h - kenar);
+    const maxL = Math.max(kenar, vw - w - kenar);
+    const maxT = Math.max(kenar, vh - h - kenar);
     let l = Math.max(kenar, Math.min(maxL, x + b / 2 - w / 2));
     let t;
     if (y - pay - h >= 64) {
       t = y - pay - h;
-    } else if (y + b + pay + h <= innerHeight - kenar) {
+    } else if (y + b + pay + h <= vh - kenar) {
       t = y + b + pay;
     } else if (y - pay - h >= kenar) {
       t = y - pay - h;
     } else {
       const sagL = x + b + pay;
       const solL = x - pay - w;
-      l = sagL + w <= innerWidth - kenar ? sagL : Math.max(kenar, solL);
+      l = sagL + w <= vw - kenar ? sagL : Math.max(kenar, solL);
       t = Math.max(kenar, Math.min(maxT, y + b / 2 - h / 2));
     }
     balon.classList.remove("sola", "alta");
@@ -712,8 +767,10 @@ export function konusmayiKur(maskot, yedekSozler) {
   const soyle = (metin) => {
     if (!metin) return;
     balon.textContent = metin;
+    balonScrollY = window.scrollY;
+    const vw = gorunumGenislik();
     const k = maskot.getBoundingClientRect();
-    balon.classList.toggle("sola", k.left + k.width / 2 > innerWidth * 0.55);
+    balon.classList.toggle("sola", k.left + k.width / 2 > vw * 0.55);
     balon.classList.toggle("alta", k.top < 165);
     balonuKacir(maskot, balon, sonOlcu);
     maskot.classList.add("konusuyor");
@@ -721,7 +778,7 @@ export function konusmayiKur(maskot, yedekSozler) {
     sus = setTimeout(() => {
       balon.classList.remove("takip");
       maskot.classList.remove("konusuyor");
-    }, 5600);
+    }, darEkran() ? 3800 : 5600);
     clearTimeout(tazele);
     tazele = setTimeout(() => {
       if (maskot.classList.contains("konusuyor")) kacisiPlanla();
@@ -741,8 +798,9 @@ export function konusmayiKur(maskot, yedekSozler) {
     if (!liste?.length) return;
     const i = sira % liste.length;
     sira++;
-    soyle(liste[i]);
-    maskot.dispatchEvent(new CustomEvent("konustu", { detail: { sira: i } }));
+    const metin = liste[i];
+    soyle(metin);
+    maskot.dispatchEvent(new CustomEvent("konustu", { detail: { sira: i, metin } }));
   };
 
   const tusaBas = (e) => {
@@ -772,8 +830,9 @@ export function konusmayiKur(maskot, yedekSozler) {
   maskot._konusmaYokEt = () => {
     temizle();
     otomatikGozcu?.disconnect();
-    removeEventListener("scroll", kacisiPlanla);
+    removeEventListener("scroll", kaydirincaKapat);
     removeEventListener("resize", kacisiPlanla);
+    document.removeEventListener("pointerdown", disariDokun);
     maskot.removeEventListener("click", konus);
     maskot.removeEventListener("keydown", tusaBas);
   };

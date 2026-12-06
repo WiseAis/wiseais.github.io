@@ -1049,7 +1049,7 @@
 
 @media (max-width: 600px) {
   .sahne-taban .tbn-alt-izgara {
-    grid-template-columns: minmax(0, 1fr) 3.4rem;
+    grid-template-columns: minmax(0, 1fr) 3.8rem;
     gap: var(--a-2);
   }
   .sahne-taban .tbn-profil-kap {
@@ -1059,8 +1059,8 @@
     min-height: 5.8rem;
   }
   .sahne-taban .tbn-tutamac-etiket {
-    font-size: 0.5625rem;
-    padding: 0.12rem 0.34rem;
+    font-size: 0.6875rem;
+    padding: 0.14rem 0.38rem;
   }
 
   .sahne-kirk-sekiz .ks48-govde {
@@ -1079,8 +1079,8 @@
     left: -1.5px;
   }
   .sahne-kirk-sekiz .ks48-sutun-ad {
-    font-size: 0.5rem;
-    letter-spacing: 0;
+    font-size: 0.625rem;
+    letter-spacing: -0.02em;
   }
   .sahne-kirk-sekiz .ks48-capalar {
     padding-left: 0;
@@ -1095,8 +1095,36 @@
   }
 
   .sahne-gercek .grc-yan-etiket {
-    font-size: 0.5625rem;
-    padding: 0.12rem 0.34rem;
+    font-size: 0.6875rem;
+    padding: 0.14rem 0.38rem;
+  }
+
+  .sahne-taban .tbn-foto-etiket,
+  .sahne-taban .tbn-olcer-ad,
+  .sahne-taban .tbn-ipucu,
+  .sahne-kirmizi .krm-ipucu,
+  .sahne-kirk-sekiz .ks48-ipucu,
+  .sahne-kirk-sekiz .ks48-capa-etiket,
+  .sahne-kirk-sekiz .ks48-kosul-alt,
+  .sahne-kirk-sekiz .ks48-lejant,
+  .sahne-gercek .grc-not,
+  .sahne-gercek .grc-ipucu {
+    font-size: 0.6875rem;
+  }
+  .sahne-taban .tbn-doydu {
+    font-size: 0.6875rem;
+    letter-spacing: 0.06em;
+    padding: 0.1rem 0.24rem;
+  }
+
+  .sahne-kirmizi svg text:not(.damga):not(.formul):not(.krm-mikro) {
+    font-size: clamp(10px, calc(10.5px / var(--svg-k, 0.62)), 19px);
+  }
+  .sahne-kirmizi svg text.formul {
+    font-size: clamp(13px, calc(13px / var(--svg-k, 0.62)), 21px);
+  }
+  .sahne-kirmizi svg text.krm-mikro {
+    font-size: clamp(9px, calc(9.5px / var(--svg-k, 0.62)), 17px);
   }
 }
 

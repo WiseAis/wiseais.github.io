@@ -1,22 +1,22 @@
-import "./components/ais-maskot.js?v=20261127a";
-import { azHareket } from "./lib/rastgele.js?v=20261127a";
-import { oturum, oturumGuncelle, oturumYaz, pozlamaSayaciKur, konsolSelami } from "./lib/oturum.js?v=20261127a";
-import { karanlikKareKur } from "./components/karanlik-kare.js?v=20261127a";
+import "./components/ais-maskot.js?v=20261206a";
+import { azHareket } from "./lib/rastgele.js?v=20261206a";
+import { oturum, oturumGuncelle, oturumYaz, pozlamaSayaciKur, konsolSelami } from "./lib/oturum.js?v=20261206a";
+import { karanlikKareKur } from "./components/karanlik-kare.js?v=20261206a";
 
 document.documentElement.classList.add("js");
 
 const TEMBEL = {
-  "gok-atmosfer": () => import("./components/gok-atmosfer.js?v=20261127a"),
-  "istif-tuvali": () => import("./components/istif-tuvali.js?v=20261127a"),
-  "germe-foto": () => import("./components/germe-foto.js?v=20261127a"),
-  "sahne-cizim": () => import("./components/sahne-cizim.js?v=20261127a"),
-  "kanit-grafik": () => import("./components/kanit-grafik.js?v=20261127a"),
-  "kanal-ayrimi": () => import("./components/kanal-ayrimi.js?v=20261127a"),
-  "krallik-sahne": () => import("./components/krallik-sahne.js?v=20261127a"),
-  "gozlem-masa": () => import("./components/gozlem-masa.js?v=20261127a"),
-  "maskot-evrim": () => import("./components/maskot-evrim.js?v=20261127a"),
+  "gok-atmosfer": () => import("./components/gok-atmosfer.js?v=20261206a"),
+  "istif-tuvali": () => import("./components/istif-tuvali.js?v=20261206a"),
+  "germe-foto": () => import("./components/germe-foto.js?v=20261206a"),
+  "sahne-cizim": () => import("./components/sahne-cizim.js?v=20261206a"),
+  "kanit-grafik": () => import("./components/kanit-grafik.js?v=20261206a"),
+  "kanal-ayrimi": () => import("./components/kanal-ayrimi.js?v=20261206a"),
+  "krallik-sahne": () => import("./components/krallik-sahne.js?v=20261206a"),
+  "gozlem-masa": () => import("./components/gozlem-masa.js?v=20261206a"),
+  "maskot-evrim": () => import("./components/maskot-evrim.js?v=20261206a"),
 
-  "[data-rapor-etkilesim]": () => import("./components/rapor-etkilesim.js?v=20261127a"),
+  "[data-rapor-etkilesim]": () => import("./components/rapor-etkilesim.js?v=20261206a"),
 };
 for (const [etiket, yukle] of Object.entries(TEMBEL)) {
   if (document.querySelector(etiket)) yukle();
@@ -25,7 +25,7 @@ for (const [etiket, yukle] of Object.entries(TEMBEL)) {
 let aisApi = null;
 const yolcu = document.querySelector("[data-yol-arkadasi]");
 if (yolcu) {
-  import("./components/yol-arkadasi.js?v=20261127a").then((m) => {
+  import("./components/yol-arkadasi.js?v=20261206a").then((m) => {
     aisApi = m.yolArkadasi(yolcu);
   });
 }
@@ -53,6 +53,7 @@ document.querySelectorAll(".giris [data-belir], .kapak [data-belir], .gozlem-kap
 });
 const belirler = document.querySelectorAll("[data-belir]:not(.gorundu)");
 if (belirler.length && !azHareket()) {
+  const mobilBelir = matchMedia("(pointer: coarse), (max-width: 900px)").matches;
   belirGozcu = new IntersectionObserver(
     (girdiler) => {
       for (const g of girdiler) {
@@ -62,7 +63,7 @@ if (belirler.length && !azHareket()) {
         }
       }
     },
-    { rootMargin: "0px 0px -2% 0px", threshold: 0.03 },
+    { rootMargin: mobilBelir ? "80px 0px 40px 0px" : "0px 0px -2% 0px", threshold: 0.03 },
   );
   belirler.forEach((b) => belirGozcu.observe(b));
 } else {
@@ -191,9 +192,37 @@ const raporBolumler = tamEkranlar.length ? [] : [...document.querySelectorAll("m
 const ekranlar = tamEkranlar.length ? tamEkranlar : raporBolumler;
 const raporIzleme = !tamEkranlar.length && raporBolumler.length > 0;
 const raylar = document.querySelectorAll("[data-ray] a[href^='#']");
+const ustNav = document.querySelector(".ust-nav");
 const altBilgi = document.querySelector("footer.alt");
 let sonEkranId = ekranlar[0]?.id || document.body.dataset.ekran || "giris";
 let footerEtkin = false;
+
+const ustNavMaskeGuncelle = () => {
+  if (!ustNav) return;
+  const max = ustNav.scrollWidth - ustNav.clientWidth;
+  if (max <= 2) {
+    ustNav.dataset.kaydir = "yok";
+    return;
+  }
+  const sol = ustNav.scrollLeft > 2;
+  const sag = ustNav.scrollLeft < max - 2;
+  ustNav.dataset.kaydir = sol && sag ? "iki" : sol ? "sol" : "sag";
+};
+
+const ustNavKaydir = (id) => {
+  if (!ustNav || ustNav.scrollWidth <= ustNav.clientWidth + 2) return;
+  const a = ustNav.querySelector(`a[href="#${CSS.escape(id)}"]`);
+  const hedef = a ? Math.max(0, a.offsetLeft - 8) : 0;
+  ustNav.scrollTo({ left: hedef, behavior: azHareket() ? "instant" : "smooth" });
+  requestAnimationFrame(ustNavMaskeGuncelle);
+};
+
+if (ustNav) {
+  ustNav.addEventListener("scroll", ustNavMaskeGuncelle, { passive: true });
+  addEventListener("resize", ustNavMaskeGuncelle, { passive: true });
+  requestAnimationFrame(ustNavMaskeGuncelle);
+  document.fonts?.ready?.then(ustNavMaskeGuncelle);
+}
 
 const rayGuncelle = (id) => {
 
@@ -212,6 +241,7 @@ if (ekranlar.length) {
     ekraniBelirle(hedefEl);
     if (!footerEtkin) document.body.dataset.ekran = sonEkranId;
     rayGuncelle(sonEkranId);
+    ustNavKaydir(sonEkranId);
     const no = document.querySelector("[data-bolum-no]");
     if (no && hedefEl.dataset.no) no.textContent = hedefEl.dataset.no;
   };
@@ -464,6 +494,13 @@ if (istif) {
           tutBirak();
           tutZaman = setInterval(() => istif.kareEkle?.(40), 480);
         }
+      });
+
+      kayipKap.addEventListener("contextmenu", (e) => {
+        if (!matchMedia("(pointer: coarse), (hover: none)").matches) return;
+        const hedef = e.target instanceof Element ? e.target : null;
+        if (hedef?.closest("a, button, ais-maskot")) return;
+        e.preventDefault();
       });
       addEventListener("pointerup", tutBirak);
       addEventListener("pointercancel", tutBirak);

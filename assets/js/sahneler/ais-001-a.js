@@ -1,5 +1,5 @@
-import { el, svg, CIZGI, RENK } from "../lib/svg.js?v=20261127a";
-import { tohumlu, azHareket } from "../lib/rastgele.js?v=20261127a";
+import { el, svg, CIZGI, RENK } from "../lib/svg.js?v=20261206a";
+import { tohumlu, azHareket } from "../lib/rastgele.js?v=20261206a";
 
 export const gaus = (x, m, s) => Math.exp(-((x - m) ** 2) / (2 * s * s));
 
@@ -488,7 +488,7 @@ function spektrum(kok) {
     el("text", { x, y: TABAN + 19, "text-anchor": "middle", class: "zayif", metin: nm }, s);
   }
   el("line", { x1: X0, x2: X1, y1: TABAN, y2: TABAN, stroke: "rgba(236,232,225,0.22)" }, s);
-  el("text", { x: X1, y: TABAN + 36, "text-anchor": "end", class: "zayif", metin: "dalga boyu · nm" }, s);
+  const eksenAd = el("text", { x: X1, y: TABAN + 36, "text-anchor": "end", class: "zayif", metin: "dalga boyu · nm" }, s);
 
   const egriOgeleri = {};
   for (const k of KANALLAR) {
@@ -683,8 +683,25 @@ function spektrum(kok) {
       ciz();
     }
   };
+  const darMedya = window.matchMedia("(max-width: 600px)");
+  const darYerlesim = () => {
+    const dar = darMedya.matches;
+    s.setAttribute("viewBox", `0 0 ${W} ${dar ? H + 16 : H}`);
+    eksenAd.setAttribute("x", String(dar ? X0 : X1));
+    eksenAd.setAttribute("y", String(dar ? TABAN + 54 : TABAN + 36));
+    eksenAd.setAttribute("text-anchor", dar ? "start" : "end");
+    kilEtiketArka.setAttribute("x", dar ? "-50" : "-34");
+    kilEtiketArka.setAttribute("y", String(dar ? TABAN + 7 : TABAN + 10));
+    kilEtiketArka.setAttribute("width", dar ? "100" : "68");
+    kilEtiketArka.setAttribute("height", dar ? "25" : "18");
+    kilEtiketYazi.setAttribute("y", String(dar ? TABAN + 25 : TABAN + 22));
+  };
+  darYerlesim();
+
   const kutuTemizle = () => {
     grafikKutu = null;
+    darYerlesim();
+    ciz();
   };
 
   grafikKap.addEventListener("pointerdown", onDown);
@@ -713,7 +730,8 @@ function spektrum(kok) {
     kilAlt.setAttribute("cy", TABAN);
     kilAlt.setAttribute("fill", aktifRenk);
 
-    const rozetX = sinirla(kx, X0 + 36, X1 - 36);
+    const rozetYari = darMedya.matches ? 52 : 36;
+    const rozetX = sinirla(kx, X0 + rozetYari, X1 - rozetYari);
     kilEtiketG.setAttribute("transform", `translate(${rozetX.toFixed(1)} 0)`);
     kilEtiketArka.setAttribute("stroke", aktifRenk);
     kilEtiketYazi.textContent = `${nm.toFixed(1)} nm`;
@@ -1028,12 +1046,6 @@ function piksel(kok) {
     );
   }
 
-  const veilImg = new Image();
-  veilImg.decoding = "async";
-  veilImg.onload = () => ornekleVeil(veilImg);
-  veilImg.src = "/assets/img/gozlem/veil-1000.jpg";
-  if (veilImg.complete && veilImg.naturalWidth > 0) ornekleVeil(veilImg);
-
   let aktifX = MERKEZ_X;
   let aktifY = MERKEZ_Y;
   let basili = false;
@@ -1330,6 +1342,12 @@ function piksel(kok) {
 
     kirli = cubukHareket;
   }
+
+  const veilImg = new Image();
+  veilImg.decoding = "async";
+  veilImg.onload = () => ornekleVeil(veilImg);
+  veilImg.src = "/assets/img/gozlem/veil-1000.jpg";
+  if (veilImg.complete && veilImg.naturalWidth > 0) ornekleVeil(veilImg);
 
   ciz(0);
 
@@ -1947,8 +1965,10 @@ function komsuluk(kok) {
       ciz(0);
     }
   };
+  const darMedya = window.matchMedia("(max-width: 600px)");
   const kutuTemizle = () => {
     grafikKutu = null;
+    ciz(0);
   };
 
   grafikKap.addEventListener("pointerdown", onGrafikDown);
@@ -2015,8 +2035,15 @@ function komsuluk(kok) {
 
     const acikMi = p.oran > 0.25;
     kumpasG.setAttribute("opacity", (0.28 + p.oran * 0.72).toFixed(2));
-    kumpasYazi.setAttribute("x", (xSag + 9).toFixed(1));
-    kumpasYazi.setAttribute("y", (yK + 3.5).toFixed(1));
+    if (darMedya.matches) {
+      kumpasYazi.setAttribute("text-anchor", "middle");
+      kumpasYazi.setAttribute("x", Math.min(IPLIK_X, W - 92).toFixed(1));
+      kumpasYazi.setAttribute("y", String(TABAN + 26));
+    } else {
+      kumpasYazi.setAttribute("text-anchor", "start");
+      kumpasYazi.setAttribute("x", (xSag + 9).toFixed(1));
+      kumpasYazi.setAttribute("y", (yK + 3.5).toFixed(1));
+    }
     kumpasYazi.textContent = acikMi ? `genişledi ×${p.genisleme.toFixed(1)}` : "FWHM";
 
     const tepeY = Yy(p.tepe);

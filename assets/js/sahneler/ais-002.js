@@ -1,5 +1,5 @@
-import { el, svg, RENK } from "../lib/svg.js?v=20261127a";
-import { tohumlu } from "../lib/rastgele.js?v=20261127a";
+import { el, svg, RENK } from "../lib/svg.js?v=20261206a";
+import { tohumlu } from "../lib/rastgele.js?v=20261206a";
 
 const SICAK = "#ffd29a";
 const SOGUK = "#8aa2ff";

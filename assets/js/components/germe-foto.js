@@ -1,9 +1,11 @@
-import { azHareket } from "../lib/rastgele.js?v=20261127a";
-import { gozlemGokKur } from "./gozlem-gok.js?v=20261127a";
+import { azHareket } from "../lib/rastgele.js?v=20261206a";
+import { gozlemGokKur } from "./gozlem-gok.js?v=20261206a";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const MERCEK_CAP = 160;
 const BAS_TUT_MS = 175;
+const BAS_TUT_DOKUNMA_MS = 320;
+const BUYUK_YUKLE_GECIKME_MS = 220;
 const TIK_HAREKET_ESIK = 7;
 
 export function tersGermeDeger(x, k) {
@@ -173,6 +175,8 @@ class GermeFoto extends TemelOge {
     this._buyukHazir = false;
     this._buyukYukleniyor = false;
     this._basTut = null;
+    this._basTutZaman = 0;
+    this._buyukYukleZaman = 0;
     this._yakinlastirmaAktif = false;
     this._tam = null;
 
@@ -266,6 +270,7 @@ class GermeFoto extends TemelOge {
     this._tamEkranKapa(false);
     if (this._mercekRaf) cancelAnimationFrame(this._mercekRaf);
     clearTimeout(this._basTutZaman);
+    clearTimeout(this._buyukYukleZaman);
     window.removeEventListener("scroll", this._kutuSifirlaBagli, { capture: true });
     window.removeEventListener("resize", this._kutuSifirlaBagli);
   }
@@ -411,20 +416,37 @@ class GermeFoto extends TemelOge {
       }
     };
 
-    const basTutIptal = () => {
+    const basTutIptal = (dokunmatik = Boolean(this._basTut?.dokunmatik)) => {
       clearTimeout(this._basTutZaman);
       this._basTutZaman = 0;
+      clearTimeout(this._buyukYukleZaman);
+      this._buyukYukleZaman = 0;
       if (this._yakinlastirmaAktif) {
         this._yakinlastirmaAktif = false;
         yuzey.classList.remove("gf-yakin", "gf-mercek-kilit");
         this._durumGuncelle();
-        if (this._basTut?.dokunmatik) {
+        if (dokunmatik) {
           this._mercekKapatHedef(hedef);
         } else if (this._sonKonum?.hedef === hedef) {
           this._mercekCizPlanla(hedef, this._sonKonum.cx, this._sonKonum.cy);
         }
       }
     };
+
+    const dokunTasima = (e) => {
+      if (!this._yakinlastirmaAktif || this._basTut?.hedef !== hedef) return;
+      if (e.cancelable) e.preventDefault();
+      const t = e.touches?.[0];
+      if (t) {
+        this._sonKonum = { hedef, cx: t.clientX, cy: t.clientY };
+        this._mercekCizPlanla(hedef, t.clientX, t.clientY);
+      }
+    };
+    const baglamMenuEngel = (e) => {
+      e.preventDefault();
+    };
+    yuzey.addEventListener("touchmove", dokunTasima, { passive: false });
+    yuzey.addEventListener("contextmenu", baglamMenuEngel);
 
     yuzey.addEventListener("pointerenter", (e) => {
       if (e.pointerType === "touch") return;
@@ -479,31 +501,46 @@ class GermeFoto extends TemelOge {
       this._sonKonum = { hedef, cx: e.clientX, cy: e.clientY };
 
       clearTimeout(this._basTutZaman);
+      clearTimeout(this._buyukYukleZaman);
+      this._buyukYukleZaman = 0;
+      const basTutMs = dokunmatik ? BAS_TUT_DOKUNMA_MS : BAS_TUT_MS;
       this._basTutZaman = setTimeout(() => {
         this._basTutZaman = 0;
         if (!this._basTut || this._basTut.iptal || this._basTut.hedef !== hedef) return;
         this._etkilesimIsaretle();
         this._yakinlastirmaAktif = true;
         yuzey.classList.add("gf-yakin");
-        if (dokunmatik) yuzey.classList.add("gf-mercek-kilit");
-        this._buyukYukle();
+        if (dokunmatik) {
+          yuzey.classList.add("gf-mercek-kilit");
+          this._buyukYukleZaman = setTimeout(() => {
+            this._buyukYukleZaman = 0;
+            if (this._yakinlastirmaAktif) this._buyukYukle();
+          }, BUYUK_YUKLE_GECIKME_MS);
+        } else {
+          this._buyukYukle();
+        }
         this._durumGuncelle();
         const p = this._sonKonum || { cx: e.clientX, cy: e.clientY };
         this._mercekCizPlanla(hedef, p.cx, p.cy);
-      }, BAS_TUT_MS);
+      }, basTutMs);
     });
 
     const bitir = (e) => {
       if (!this._basTut || (e && this._basTut.id !== e.pointerId)) return;
       const kayit = this._basTut;
       this._basTut = null;
+
       const kisaTik =
         e?.type === "pointerup" &&
         !kayit.iptal &&
         !kayit.suruklendi &&
         !this._yakinlastirmaAktif &&
-        performance.now() - kayit.bas < BAS_TUT_MS + 40;
-      basTutIptal();
+        (kayit.dokunmatik || performance.now() - kayit.bas < BAS_TUT_MS + 40);
+      basTutIptal(kayit.dokunmatik);
+      if (kayit.dokunmatik) {
+        if (this._sonKonum?.hedef === hedef) this._sonKonum = null;
+        this._mercekKapatHedef(hedef);
+      }
       if (kisaTik) {
         this.modDegistir();
         if (!kayit.dokunmatik && this._sonKonum?.hedef === hedef) {
@@ -517,10 +554,15 @@ class GermeFoto extends TemelOge {
     window.addEventListener("pointerup", bitir, { passive: true });
     yuzey.addEventListener("pointercancel", () => {
       this._basTut = null;
-      basTutIptal();
+      if (this._sonKonum?.hedef === hedef) this._sonKonum = null;
+      basTutIptal(true);
       this._mercekKapatHedef(hedef);
     });
-    hedef.temizle = () => window.removeEventListener("pointerup", bitir);
+    hedef.temizle = () => {
+      window.removeEventListener("pointerup", bitir);
+      yuzey.removeEventListener("touchmove", dokunTasima);
+      yuzey.removeEventListener("contextmenu", baglamMenuEngel);
+    };
     yuzey.addEventListener("pointerleave", () => {
       if (this._basTut && !this._basTut.dokunmatik) {
         this._basTut = null;
@@ -596,6 +638,10 @@ class GermeFoto extends TemelOge {
   _mercekKapat() {
     this._bekleyen = null;
     this._yakinlastirmaAktif = false;
+    clearTimeout(this._basTutZaman);
+    clearTimeout(this._buyukYukleZaman);
+    this._basTutZaman = 0;
+    this._buyukYukleZaman = 0;
     this._kareEl?.classList.remove("gf-yakin", "gf-mercek-kilit");
     this._mercekEl?.classList.remove("acik", "optik-aktif", "yakin");
   }
@@ -728,7 +774,8 @@ class GermeFoto extends TemelOge {
 
   _tamEkranAc() {
     if (this._tam) return;
-    if (acikTamEkran && acikTamEkran !== this) acikTamEkran._tamEkranKapa(false);
+    const mevcutAcik = acikTamEkran && acikTamEkran !== this;
+    if (mevcutAcik) acikTamEkran._tamEkranKapa(false, { geridenGeldi: true });
 
     this._etkilesimIsaretle();
     const baslik = this._baslikMetni();
@@ -843,9 +890,25 @@ class GermeFoto extends TemelOge {
       if (this.germe < 100) this._tamCiz();
     };
 
+    const geriYonet = () => {
+      if (!this._tam) return;
+      this._tamEkranKapa(true, { geridenGeldi: true });
+    };
+    let historyEklendi = Boolean(history.state?.gfTam);
+    if (!historyEklendi) {
+      try {
+        const onceki = history.state && typeof history.state === "object" ? history.state : {};
+        history.pushState({ ...onceki, gfTam: true }, "");
+        historyEklendi = true;
+      } catch {
+        historyEklendi = false;
+      }
+    }
+
     kap.addEventListener("wheel", tekerlekEngel, { passive: false });
     document.addEventListener("keydown", klavyeYonet, true);
     window.addEventListener("resize", boyutTemizle, { passive: true });
+    if (historyEklendi) window.addEventListener("popstate", geriYonet);
 
     img.addEventListener("load", () => {
       hedef.kutu = null;
@@ -865,11 +928,13 @@ class GermeFoto extends TemelOge {
       egriHat: egri.hat,
       egriHale: egri.hale,
       kaynak: null,
+      historyEklendi,
       temizle: () => {
         hedef.temizle?.();
         kap.removeEventListener("wheel", tekerlekEngel);
         document.removeEventListener("keydown", klavyeYonet, true);
         window.removeEventListener("resize", boyutTemizle);
+        if (historyEklendi) window.removeEventListener("popstate", geriYonet);
       },
     };
     acikTamEkran = this;
@@ -883,7 +948,7 @@ class GermeFoto extends TemelOge {
     });
   }
 
-  _tamEkranKapa(odakGeri = true) {
+  _tamEkranKapa(odakGeri = true, { geridenGeldi = false } = {}) {
     if (!this._tam) return;
     const t = this._tam;
     this._tam = null;
@@ -891,10 +956,17 @@ class GermeFoto extends TemelOge {
     this._yakinlastirmaAktif = false;
     this._basTut = null;
     clearTimeout(this._basTutZaman);
+    clearTimeout(this._buyukYukleZaman);
+    this._basTutZaman = 0;
+    this._buyukYukleZaman = 0;
+
     t.temizle();
     t.kap.remove();
     document.documentElement.classList.remove("gf-tam-acik");
     this._durumGuncelle();
+    if (!geridenGeldi && t.historyEklendi && history.state?.gfTam) {
+      history.back();
+    }
     if (odakGeri) this._tamBtn?.focus();
   }
 }

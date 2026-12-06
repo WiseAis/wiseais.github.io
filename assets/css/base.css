@@ -147,6 +147,15 @@ p {
   transition-delay: calc(var(--sira, 0) * 70ms);
 }
 
+@media (pointer: coarse), (max-width: 900px) {
+  .js [data-belir] {
+    transform: translateY(6px);
+    filter: blur(1.2px);
+    transition-duration: 260ms;
+    transition-delay: calc(min(var(--sira, 0), 2) * 35ms);
+  }
+}
+
 .js [data-belir].gorundu {
   opacity: 1;
   transform: none;

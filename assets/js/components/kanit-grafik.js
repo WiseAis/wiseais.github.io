@@ -1,5 +1,5 @@
-import { el, svg, RENK } from "../lib/svg.js?v=20261127a";
-import { azHareket } from "../lib/rastgele.js?v=20261127a";
+import { el, svg, RENK } from "../lib/svg.js?v=20261206a";
+import { azHareket } from "../lib/rastgele.js?v=20261206a";
 
 const CIZGILER = [
   { anahtar: "Ha", veriAnahtar: "Ha", ad: "Fiziksel Hα", kisa: "Hα", renk: RENK.ha },
@@ -28,7 +28,17 @@ function parlamaFiltresiEkle(s) {
   return id;
 }
 
-function kabukKur(kok, ipucuMetin) {
+function kaydirIpucuBagla(kap, signal) {
+  const guncelle = () => {
+    kap.classList.toggle("sonda", kap.scrollLeft + kap.clientWidth >= kap.scrollWidth - 4);
+  };
+  kap.addEventListener("scroll", guncelle, { passive: true, signal });
+  window.addEventListener("resize", guncelle, { passive: true, signal });
+  requestAnimationFrame(guncelle);
+}
+
+function kabukKur(kok, ipucuMetin, signal) {
+  kok.textContent = "";
   const kaydir = document.createElement("div");
   kaydir.className = "kg-kaydir";
   const hud = document.createElement("div");
@@ -41,6 +51,7 @@ function kabukKur(kok, ipucuMetin) {
   ipucu.textContent = ipucuMetin;
   hud.append(hudMetin, ipucu);
   kok.append(kaydir, hud);
+  kaydirIpucuBagla(kaydir, signal);
   return { kaydir, hud, hudMetin, ipucu };
 }
 
@@ -67,13 +78,19 @@ function hudSatirKur(kap, parcalar) {
   });
 }
 
-function lejantEkle(s, x, y, c, onHover, onSec, genislik = 132) {
+function lejantEkle(s, x, y, c, onHover, onSec, genislik = 132, yukseklik = 28) {
   const g = el("g", { class: "kg-lejant", "data-kanal": c.anahtar, role: "button", tabindex: "0", "aria-pressed": "false" }, s);
-  el("rect", { x: x - 8, y: y - 15, width: genislik, height: 28, fill: "transparent", class: "kg-hit" }, g);
+  el("rect", { x: x - 8, y: y - Math.round(yukseklik / 2) - 1, width: genislik, height: yukseklik, fill: "transparent", class: "kg-hit" }, g);
   el("circle", { cx: x + 4, cy: y - 2, r: 5, fill: c.renk, class: "kg-lej-nokta" }, g);
   el("text", { x: x + 15, y: y + 2, metin: c.ad, class: "kg-lej-ad" }, g);
-  g.addEventListener("pointerenter", () => onHover(c.anahtar));
-  g.addEventListener("pointerleave", () => onHover(null));
+  g.addEventListener("pointerenter", (e) => {
+    if (e.pointerType !== "mouse") return;
+    onHover(c.anahtar);
+  });
+  g.addEventListener("pointerleave", (e) => {
+    if (e.pointerType !== "mouse") return;
+    onHover(null);
+  });
   g.addEventListener("click", (e) => {
     e.stopPropagation();
     onSec(c.anahtar);
@@ -88,30 +105,31 @@ function lejantEkle(s, x, y, c, onHover, onSec, genislik = 132) {
   return g;
 }
 
-function kosullar(kok, veri) {
-  const { kaydir, hudMetin, ipucu } = kabukKur(kok, "satırda gezdir · kanala dokun");
+function kosullar(kok, veri, dar = false, signal) {
+  const { kaydir, hudMetin, ipucu } = kabukKur(kok, "satırda gezdir · kanala dokun", signal);
 
-  const genislik = 680;
-  const satir = 30;
-  const sol = 204;
-  const sag = 640;
-  const ust = 56;
-  const sonY = ust + (veri.kosullar.length - 1) * satir;
-  const eksenAlt = sonY + 18;
-  const Y = eksenAlt + 56;
+  const genislik = dar ? 360 : 680;
+  const satir = dar ? 48 : 30;
+  const sol = dar ? 14 : 204;
+  const sag = dar ? 344 : 640;
+  const ust = dar ? 56 : 56;
+  const sonY = dar ? ust + veri.kosullar.length * satir : ust + (veri.kosullar.length - 1) * satir;
+  const eksenAlt = dar ? sonY + 4 : sonY + 18;
+  const Y = dar ? eksenAlt + 50 : eksenAlt + 56;
   const s = svg(genislik, Y, kaydir);
   const parlaId = parlamaFiltresiEkle(s);
   const X = (v) => sol + (v / 60) * (sag - sol);
 
   for (let v = 0; v <= 60; v += 10) {
-    el("line", { x1: X(v), x2: X(v), y1: ust - 14, y2: eksenAlt, stroke: v ? RENK.cizgi : RENK.isik4 }, s);
-    el("text", { x: X(v), y: eksenAlt + 18, "text-anchor": "middle", metin: `%${v}` }, s);
+    el("line", { x1: X(v), x2: X(v), y1: dar ? ust - 4 : ust - 14, y2: eksenAlt, stroke: v ? RENK.cizgi : RENK.isik4 }, s);
+    const hiza = dar && v === 0 ? "start" : dar && v === 60 ? "end" : "middle";
+    el("text", { x: X(v), y: eksenAlt + 18, "text-anchor": hiza, metin: `%${v}` }, s);
   }
   el("text", {
     x: sag,
-    y: eksenAlt + 40,
+    y: eksenAlt + (dar ? 38 : 40),
     "text-anchor": "end",
-    class: "zayif",
+    class: dar ? "zayif kucuk" : "zayif",
     metin: "RMSE azalması · 100 × (1 − sonra / önce)",
   }, s);
 
@@ -169,12 +187,14 @@ function kosullar(kok, veri) {
     hudSatirKur(hudMetin, parcalar);
   };
 
+  const darLejX = [12, 134, 286];
+  const darLejG = [114, 144, 62];
   CIZGILER.forEach((c, i) => {
-    const x = sol + i * 146;
+    const x = dar ? darLejX[i] : sol + i * 146;
     const g = lejantEkle(
       s,
       x,
-      20,
+      dar ? 22 : 20,
       c,
       (k) => {
         hoverKanal = k;
@@ -185,28 +205,41 @@ function kosullar(kok, veri) {
         ipucu.classList.add("sakin");
         guncelle();
       },
-      i === 1 ? 142 : 124,
+      dar ? darLejG[i] : i === 1 ? 142 : 124,
+      dar ? 40 : 28,
     );
     lejantlar.set(c.anahtar, g);
   });
 
   veri.kosullar.forEach((k, i) => {
-    const y = ust + i * satir;
+    const satirUst = dar ? ust + i * satir : ust + i * satir - satir / 2;
+    const y = dar ? satirUst + 34 : ust + i * satir;
 
     const grupBasi = ["continuum-low", "nii-low", "sii-low", "combined-low-noise"].includes(k.id);
     if (grupBasi) {
-      el("line", { x1: 8, x2: sag, y1: y - satir / 2, y2: y - satir / 2, stroke: RENK.isik4, "stroke-dasharray": "2 4" }, s);
+      const ayirY = dar ? satirUst : y - satir / 2;
+      el("line", { x1: 8, x2: sag, y1: ayirY, y2: ayirY, stroke: RENK.isik4, "stroke-dasharray": "2 4" }, s);
     }
 
     const g = el("g", { class: "kg-satir", "data-kosul": k.id }, s);
-    el("rect", { x: 4, y: y - satir / 2 + 1, width: genislik - 8, height: satir - 2, rx: 2, class: "kg-satir-zemin" }, g);
-    el("text", {
-      x: sol - 14,
-      y: y + 4,
-      "text-anchor": "end",
-      class: k.id === "nii-high" || k.id.startsWith("combined") ? "vurgu" : "",
-      metin: k.ad,
-    }, g);
+    el("rect", { x: dar ? 2 : 4, y: satirUst + 1, width: dar ? genislik - 4 : genislik - 8, height: satir - 2, rx: 2, class: "kg-satir-zemin" }, g);
+    if (dar) {
+      el("text", {
+        x: sol,
+        y: satirUst + 17,
+        "text-anchor": "start",
+        class: k.id === "nii-high" || k.id.startsWith("combined") ? "vurgu" : "",
+        metin: k.ad,
+      }, g);
+    } else {
+      el("text", {
+        x: sol - 14,
+        y: y + 4,
+        "text-anchor": "end",
+        class: k.id === "nii-high" || k.id.startsWith("combined") ? "vurgu" : "",
+        metin: k.ad,
+      }, g);
+    }
 
     const degerler = CIZGILER.map((c) => k[c.anahtar]);
     el("line", { x1: X(Math.min(...degerler)), x2: X(Math.max(...degerler)), y1: y, y2: y, stroke: RENK.isik4, "stroke-width": 2, class: "kg-bag" }, g);
@@ -219,16 +252,17 @@ function kosullar(kok, veri) {
     });
 
     const haEtiket = el("text", {
-      x: X(k.Ha) + (k.Ha < 10 ? 11 : -11),
-      y: y - 9,
-      "text-anchor": k.Ha < 10 ? "start" : "end",
+      x: dar ? sag : X(k.Ha) + (k.Ha < 10 ? 11 : -11),
+      y: dar ? satirUst + 17 : y - 9,
+      "text-anchor": dar ? "end" : k.Ha < 10 ? "start" : "end",
       fill: RENK.ha,
       class: "kucuk",
       metin: yuzde(k.Ha),
     }, g);
 
-    const hit = el("rect", { x: 4, y: y - satir / 2, width: genislik - 8, height: satir, fill: "transparent", class: "kg-hit" }, g);
-    hit.addEventListener("pointerenter", () => {
+    const hit = el("rect", { x: dar ? 2 : 4, y: satirUst, width: dar ? genislik - 4 : genislik - 8, height: satir, fill: "transparent", class: "kg-hit" }, g);
+    hit.addEventListener("pointerenter", (e) => {
+      if (e.pointerType !== "mouse") return;
       aktifSatir = i;
       ipucu.classList.add("sakin");
       guncelle();
@@ -243,7 +277,8 @@ function kosullar(kok, veri) {
     satirGruplar.push({ g, noktalar, haEtiket });
   });
 
-  s.addEventListener("pointerleave", () => {
+  s.addEventListener("pointerleave", (e) => {
+    if (e.pointerType !== "mouse") return;
     aktifSatir = null;
     hoverKanal = null;
     guncelle();
@@ -273,29 +308,29 @@ function kosullar(kok, veri) {
       soloKanal = null;
       guncelle();
     }
-  });
+  }, { signal });
 
   guncelle();
 }
 
-function nii(kok, veri) {
-  const { kaydir, hudMetin, ipucu } = kabukKur(kok, "çizgiye dokun · karşılaştır");
+function nii(kok, veri, dar = false, signal) {
+  const { kaydir, hudMetin, ipucu } = kabukKur(kok, "çizgiye dokun · karşılaştır", signal);
 
-  const genislik = 680;
-  const yukseklik = 324;
+  const genislik = dar ? 360 : 680;
+  const yukseklik = dar ? 330 : 324;
   const s = svg(genislik, yukseklik, kaydir);
   const parlaId = parlamaFiltresiEkle(s);
-  const sol = 136;
-  const sag = 410;
-  const ust = 54;
-  const alt = 274;
+  const sol = dar ? 74 : 136;
+  const sag = dar ? 204 : 410;
+  const ust = dar ? 62 : 54;
+  const alt = dar ? 278 : 274;
   const Y = (v) => alt - (v / 7) * (alt - ust);
 
   for (let v = 0; v <= 7; v++) {
-    el("line", { x1: sol - 30, x2: sag + 24, y1: Y(v), y2: Y(v), stroke: v ? RENK.cizgi : RENK.isik4 }, s);
-    el("text", { x: sol - 40, y: Y(v) + 4, "text-anchor": "end", metin: v }, s);
+    el("line", { x1: dar ? 30 : sol - 30, x2: dar ? sag + 14 : sag + 24, y1: Y(v), y2: Y(v), stroke: v ? RENK.cizgi : RENK.isik4 }, s);
+    el("text", { x: dar ? 22 : sol - 40, y: Y(v) + 4, "text-anchor": "end", metin: v }, s);
   }
-  el("text", { x: 18, y: 24, "text-anchor": "start", class: "zayif", metin: "RMSE · ×10⁻⁵ model birimi" }, s);
+  el("text", { x: dar ? 8 : 18, y: dar ? 22 : 24, "text-anchor": "start", class: "zayif", metin: "RMSE · ×10⁻⁵ model birimi" }, s);
   el("text", { x: sol, y: alt + 28, "text-anchor": "middle", metin: "GraXpert öncesi" }, s);
   el("text", { x: sag, y: alt + 28, "text-anchor": "middle", metin: "sonrası" }, s);
 
@@ -338,22 +373,32 @@ function nii(kok, veri) {
   hedefler.forEach((h, i) => {
     const g = el("g", { class: "kg-egim", "data-hedef": h.id }, s);
 
-    el("line", { x1: sol - 12, x2: sag + 220, y1: Y(h.v.once), y2: Y(h.v.sonra), stroke: "transparent", "stroke-width": 36, class: "kg-hit" }, g);
+    el("line", { x1: sol - 12, x2: dar ? genislik - 6 : sag + 220, y1: Y(h.v.once), y2: Y(h.v.sonra), stroke: "transparent", "stroke-width": dar ? 44 : 36, class: "kg-hit" }, g);
     const cizgi = el("line", { x1: sol, x2: sag, y1: Y(h.v.once), y2: Y(h.v.sonra), stroke: h.renk, "stroke-width": 2.5, class: "kg-egim-cizgi" }, g);
     for (const [x, d] of [[sol, h.v.once], [sag, h.v.sonra]]) {
       const n = el("circle", { cx: x, cy: Y(d), r: 6, fill: h.renk, class: "nokta" }, g);
       el("title", { metin: `${h.ad}: ${d.toLocaleString("tr-TR")} ×10⁻⁵` }, n);
     }
-    el("text", { x: sol - 12, y: Y(h.v.once) - 10, "text-anchor": "end", fill: h.renk, metin: h.v.once.toLocaleString("tr-TR") }, g);
-    el("text", { x: sag + 18, y: Y(h.v.sonra) + 4, fill: h.renk, metin: `${h.v.sonra.toLocaleString("tr-TR")}  ·  ${h.ad}` }, g);
-    el("text", { x: sag + 18, y: Y(h.v.sonra) + 26, fill: h.renk, class: "buyuk-sayi", metin: `−${yuzde(h.v.azalma)}` }, g);
+    el("text", { x: sol - (dar ? 10 : 12), y: Y(h.v.once) - 10, "text-anchor": "end", fill: h.renk, metin: h.v.once.toLocaleString("tr-TR") }, g);
+    if (dar) {
+      const sagX = sag + 14;
+      const tabanY = i === 0 ? Y(h.v.sonra) : Math.min(alt - 34, Y(h.v.sonra));
+      el("text", { x: sagX, y: tabanY - 14, fill: h.renk, class: "kucuk", metin: h.ad }, g);
+      el("text", { x: sagX, y: tabanY + 2, fill: h.renk, metin: h.v.sonra.toLocaleString("tr-TR") }, g);
+      el("text", { x: sagX, y: tabanY + 23, fill: h.renk, class: "buyuk-sayi", metin: `−${yuzde(h.v.azalma)}` }, g);
+    } else {
+      el("text", { x: sag + 18, y: Y(h.v.sonra) + 4, fill: h.renk, metin: `${h.v.sonra.toLocaleString("tr-TR")}  ·  ${h.ad}` }, g);
+      el("text", { x: sag + 18, y: Y(h.v.sonra) + 26, fill: h.renk, class: "buyuk-sayi", metin: `−${yuzde(h.v.azalma)}` }, g);
+    }
 
-    g.addEventListener("pointerenter", () => {
+    g.addEventListener("pointerenter", (e) => {
+      if (e.pointerType !== "mouse") return;
       aktifHedef = i;
       ipucu.classList.add("sakin");
       guncelle();
     });
-    g.addEventListener("pointerleave", () => {
+    g.addEventListener("pointerleave", (e) => {
+      if (e.pointerType !== "mouse") return;
       aktifHedef = null;
       guncelle();
     });
@@ -380,27 +425,29 @@ function nii(kok, veri) {
       aktifHedef = null;
       guncelle();
     }
-  });
+  }, { signal });
 
   guncelle();
 }
 
-function kalan(kok, veri) {
-  const { kaydir, hudMetin, ipucu } = kabukKur(kok, "SNR gruplarında gezdir · kanala dokun");
+function kalan(kok, veri, dar = false, signal) {
+  const { kaydir, hudMetin, ipucu } = kabukKur(kok, "SNR gruplarında gezdir · kanala dokun", signal);
 
-  const genislik = 720;
-  const yukseklik = 360;
+  const genislik = dar ? 360 : 720;
+  const yukseklik = dar ? 640 : 360;
   const s = svg(genislik, yukseklik, kaydir);
   const parlaId = parlamaFiltresiEkle(s);
-  const panel = [
-    { anahtar: "noise", ad: "Yalnız gürültü", x0: 54 },
-    { anahtar: "combined", ad: "Birleşik kirletici", x0: 386 },
-  ];
-  const pg = 230;
-  const ust = 62;
-  const alt = 294;
+  const panel = dar
+    ? [
+        { anahtar: "noise", ad: "Yalnız gürültü", x0: 46, ust: 92, alt: 296 },
+        { anahtar: "combined", ad: "Birleşik kirletici", x0: 46, ust: 382, alt: 586 },
+      ]
+    : [
+        { anahtar: "noise", ad: "Yalnız gürültü", x0: 54, ust: 62, alt: 294 },
+        { anahtar: "combined", ad: "Birleşik kirletici", x0: 386, ust: 62, alt: 294 },
+      ];
+  const pg = dar ? 222 : 230;
   const lg = (v) => Math.log10(v);
-  const Y = (v) => alt - ((lg(v) - lg(1)) / (lg(300) - lg(1))) * (alt - ust);
   const gruplar = veri.snrGruplari;
 
   let aktifSnr = gruplar.length - 1;
@@ -479,7 +526,8 @@ function kalan(kok, veri) {
     });
   };
 
-  const lejantX = [54, 194, 360];
+  const lejantX = dar ? [12, 134, 286] : [54, 194, 360];
+  const lejantG = dar ? [114, 144, 62] : [118, 148, 118];
   CIZGILER.forEach((c, i) => {
     const g = lejantEkle(
       s,
@@ -495,32 +543,43 @@ function kalan(kok, veri) {
         ipucu.classList.add("sakin");
         guncelle();
       },
-      i === 1 ? 148 : 118,
+      lejantG[i],
+      dar ? 36 : 28,
     );
     lejantlar.set(c.anahtar, g);
   });
 
-  el("line", { x1: 484, x2: 508, y1: 18, y2: 18, stroke: RENK.isik2, "stroke-dasharray": "3 3", "stroke-width": 1.5 }, s);
-  el("text", { x: 514, y: 22, metin: "önce" }, s);
-  el("line", { x1: 576, x2: 600, y1: 18, y2: 18, stroke: RENK.isik2, "stroke-width": 2 }, s);
-  el("text", { x: 606, y: 22, metin: "sonra" }, s);
+  if (dar) {
+    el("line", { x1: 12, x2: 36, y1: 46, y2: 46, stroke: RENK.isik2, "stroke-dasharray": "3 3", "stroke-width": 1.5 }, s);
+    el("text", { x: 42, y: 50, class: "kucuk", metin: "önce" }, s);
+    el("line", { x1: 106, x2: 130, y1: 46, y2: 46, stroke: RENK.isik2, "stroke-width": 2 }, s);
+    el("text", { x: 136, y: 50, class: "kucuk", metin: "sonra" }, s);
+  } else {
+    el("line", { x1: 484, x2: 508, y1: 18, y2: 18, stroke: RENK.isik2, "stroke-dasharray": "3 3", "stroke-width": 1.5 }, s);
+    el("text", { x: 514, y: 22, metin: "önce" }, s);
+    el("line", { x1: 576, x2: 600, y1: 18, y2: 18, stroke: RENK.isik2, "stroke-width": 2 }, s);
+    el("text", { x: 606, y: 22, metin: "sonra" }, s);
+  }
 
   for (const p of panel) {
     const X = (i) => p.x0 + (i / (gruplar.length - 1)) * pg;
-    el("text", { x: p.x0, y: ust - 16, class: "baslik", metin: p.ad }, s);
+    const Y = (v) => p.alt - ((lg(v) - lg(1)) / (lg(300) - lg(1))) * (p.alt - p.ust);
+    el("text", { x: p.x0, y: p.ust - 16, class: "baslik", metin: p.ad }, s);
     for (const v of [1, 3, 10, 30, 100, 300]) {
       el("line", { x1: p.x0, x2: p.x0 + pg, y1: Y(v), y2: Y(v), stroke: RENK.cizgi }, s);
-      if (p.x0 === panel[0].x0) el("text", { x: p.x0 - 10, y: Y(v) + 4, "text-anchor": "end", metin: `%${v}` }, s);
+      if (dar || p.x0 === panel[0].x0) {
+        el("text", { x: p.x0 - 8, y: Y(v) + 4, "text-anchor": "end", class: dar ? "kucuk" : "", metin: `%${v}` }, s);
+      }
     }
 
-    const kil = el("line", { x1: X(aktifSnr), x2: X(aktifSnr), y1: ust - 4, y2: alt + 4, class: "kg-kil" }, s);
+    const kil = el("line", { x1: X(aktifSnr), x2: X(aktifSnr), y1: p.ust - 4, y2: p.alt + 4, class: "kg-kil" }, s);
     taramaKillari.push({ cizgi: kil, X });
 
     gruplar.forEach((g, i) => {
-      const tx = el("text", { x: X(i), y: alt + 20, "text-anchor": "middle", metin: g }, s);
+      const tx = el("text", { x: X(i), y: p.alt + 19, "text-anchor": "middle", class: dar ? "kucuk" : "", metin: g }, s);
       xEtiketleri.push({ el: tx, i });
     });
-    el("text", { x: p.x0 + pg / 2, y: alt + 42, "text-anchor": "middle", class: "zayif", metin: "başlangıç SNR grubu" }, s);
+    el("text", { x: p.x0 + pg / 2, y: p.alt + 39, "text-anchor": "middle", class: dar ? "zayif kucuk" : "zayif", metin: "başlangıç SNR grubu" }, s);
 
     for (const c of CIZGILER) {
       const d = veri.kalanHata[p.anahtar][c.veriAnahtar];
@@ -544,15 +603,16 @@ function kalan(kok, veri) {
     }
 
     const son = veri.kalanHata[p.anahtar].Ha.sonra.at(-1);
-    const sonEtiket = el("text", { x: X(4) + 10, y: Y(son) + 6, fill: RENK.ha, class: "buyuk-sayi", metin: yuzde(son, 2) }, s);
+    const sonEtiket = el("text", { x: X(4) + (dar ? 8 : 10), y: Y(son) + 6, fill: RENK.ha, class: "buyuk-sayi", metin: yuzde(son, 2) }, s);
     kanalOgeleri.get("Ha").push(sonEtiket);
 
     const adim = pg / (gruplar.length - 1);
     gruplar.forEach((_, i) => {
       const sx = i === 0 ? p.x0 - 14 : X(i) - adim / 2;
       const sg = i === 0 || i === gruplar.length - 1 ? adim / 2 + 14 : adim;
-      const alan = el("rect", { x: sx, y: ust - 6, width: sg, height: alt - ust + 26, fill: "transparent", class: "kg-snr-alan" }, s);
-      alan.addEventListener("pointerenter", () => {
+      const alan = el("rect", { x: sx, y: p.ust - 6, width: sg, height: p.alt - p.ust + 26, fill: "transparent", class: "kg-snr-alan" }, s);
+      alan.addEventListener("pointerenter", (e) => {
+        if (e.pointerType !== "mouse") return;
         aktifSnr = i;
         ipucu.classList.add("sakin");
         guncelle();
@@ -566,7 +626,8 @@ function kalan(kok, veri) {
     });
   }
 
-  s.addEventListener("pointerleave", () => {
+  s.addEventListener("pointerleave", (e) => {
+    if (e.pointerType !== "mouse") return;
     aktifSnr = sabitSnr;
     hoverKanal = null;
     guncelle();
@@ -595,28 +656,62 @@ function kalan(kok, veri) {
       soloKanal = null;
       guncelle();
     }
-  });
+  }, { signal });
 
   guncelle();
 }
 
 const TURLER = { kosullar, nii, kalan };
+const DAR_ESIK = 600;
+const MASAUSTU_ESIK = 900;
 
 class KanitGrafik extends HTMLElement {
   async connectedCallback() {
     if (this._kuruldu) return;
     this._kuruldu = true;
-    const tur = TURLER[this.getAttribute("tur")];
-    if (!tur) return;
+    this._tur = TURLER[this.getAttribute("tur")];
+    if (!this._tur) return;
     this.classList.add("grafik");
 
     if (!this.hasAttribute("tabindex")) this.setAttribute("tabindex", "0");
     try {
-      const veri = await veriGetir(this.getAttribute("veri"));
-      tur(this, veri);
+      this._veri = await veriGetir(this.getAttribute("veri"));
+      this._dar = this._darMi();
+      this._ciz();
+      this._boyutYenile = () => {
+        const yeniDar = this._darMi();
+        if (yeniDar === this._dar) return;
+        this._dar = yeniDar;
+        this._ciz();
+      };
+      if (typeof ResizeObserver !== "undefined") {
+        this._ro = new ResizeObserver(this._boyutYenile);
+        this._ro.observe(this);
+      }
+      window.addEventListener("resize", this._boyutYenile, { passive: true });
     } catch {
       this.textContent = "Grafik verisi yüklenemedi. Sayfayı bir yerel sunucu üzerinden aç.";
     }
+  }
+
+  disconnectedCallback() {
+    this._ro?.disconnect();
+    if (this._boyutYenile) window.removeEventListener("resize", this._boyutYenile);
+    this._ac?.abort();
+    clearTimeout(this._darbeZaman);
+  }
+
+  _darMi() {
+    if (window.innerWidth >= MASAUSTU_ESIK) return false;
+    return (this.clientWidth || window.innerWidth) <= DAR_ESIK;
+  }
+
+  _ciz() {
+    if (!this._tur || !this._veri) return;
+    this._ac?.abort();
+    this._ac = new AbortController();
+    this.classList.toggle("kg-dar", this._dar);
+    this._tur(this, this._veri, this._dar, this._ac.signal);
   }
 
   aisDarbe(_x, _y, nx = 0, ny = 0) {

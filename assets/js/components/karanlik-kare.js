@@ -1,5 +1,5 @@
-import { azHareket } from "../lib/rastgele.js?v=20261127a";
-import { oturum, oturumGuncelle } from "../lib/oturum.js?v=20261127a";
+import { azHareket } from "../lib/rastgele.js?v=20261206a";
+import { oturum, oturumGuncelle } from "../lib/oturum.js?v=20261206a";
 
 const ZORLAMA_SURE_MS = 4500;
 const ZORLAMA_ARALIK_MS = 160;
@@ -489,6 +489,18 @@ export function karanlikKareKur() {
   let uzunBasma = null;
   let uzunTamam = false;
   let baslangic = null;
+
+  if (matchMedia("(pointer: coarse)").matches) {
+    document.querySelectorAll("[data-kk-tetik]").forEach((el) => {
+      el.style.webkitTouchCallout = "none";
+      el.style.userSelect = "none";
+      el.style.webkitUserSelect = "none";
+    });
+  }
+  document.addEventListener("contextmenu", (e) => {
+    const tetik = e.target instanceof Element ? e.target.closest("[data-kk-tetik]") : null;
+    if (tetik && matchMedia("(pointer: coarse)").matches) e.preventDefault();
+  });
 
   document.addEventListener("pointerdown", (e) => {
     const tetik = e.target instanceof Element ? e.target.closest("[data-kk-tetik]") : null;

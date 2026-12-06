@@ -1,5 +1,5 @@
-import { azHareket } from "../lib/rastgele.js?v=20261127a";
-import { oturum, oturumGuncelle } from "../lib/oturum.js?v=20261127a";
+import { azHareket } from "../lib/rastgele.js?v=20261206a";
+import { oturum, oturumGuncelle } from "../lib/oturum.js?v=20261206a";
 
 const KATMANLAR = [
   { id: "hb", kanal: 2, renk: [138, 162, 255], ad: "Hβ", dalga: "486.1 nm", css: "#8aa2ff", soluk: "rgba(138, 162, 255, 0.18)", hale: "rgba(138, 162, 255, 0.24)" },
@@ -810,6 +810,8 @@ class KanalAyrimi extends HTMLElement {
     const G = 1100;
     const Y = Math.round((sh / sg) * G);
     this.style.setProperty("--oran", `${G} / ${Y}`);
+
+    this.style.setProperty("--oran-n", (G / Y).toFixed(4));
 
     const kaynak = document.createElement("canvas");
     kaynak.width = G;

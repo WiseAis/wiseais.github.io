@@ -1,5 +1,5 @@
-import { el, svg, CIZGI, RENK } from "../lib/svg.js?v=20261127a";
-import { tohumlu, azHareket } from "../lib/rastgele.js?v=20261127a";
+import { el, svg, CIZGI, RENK } from "../lib/svg.js?v=20261206a";
+import { tohumlu, azHareket } from "../lib/rastgele.js?v=20261206a";
 
 const NGC_YOL = "/assets/img/gozlem/ngc7000-1000.jpg";
 const GRAXPERT_VERI_YOL = "/assets/data/ais001-graxpert.json";
@@ -824,7 +824,7 @@ function kirmizi(kok) {
     el("line", { x1: x, x2: x, y1: TABAN_Y, y2: TABAN_Y + 5, stroke: RENK.isik4 }, s);
     el("text", { x, y: TABAN_Y + 22, "text-anchor": "middle", class: "zayif", metin: String(nm) }, s);
   }
-  el("text", { x: X1, y: TABAN_Y + 22, "text-anchor": "end", class: "zayif", metin: "nm" }, s);
+  const nmEtiket = el("text", { x: X1, y: TABAN_Y + 22, "text-anchor": "end", class: "zayif", metin: "nm" }, s);
 
   let rEgrisi = "";
   let rAlan = `M${X0} ${TABAN_Y}`;
@@ -843,8 +843,8 @@ function kirmizi(kok) {
     "stroke-dasharray": "3 4",
     "stroke-width": 1.2,
   }, s);
-  el("text", { x: X(641.2), y: 74, class: "zayif", metin: "R kanalı" }, s);
-  el("text", { x: X(641.2), y: 86, class: "krm-mikro", fill: RENK.isik3, metin: "temsilî eğri" }, s);
+  const rBaslik = el("text", { x: X(641.2), y: 74, class: "zayif", metin: "R kanalı" }, s);
+  const rAltEtiket = el("text", { x: X(641.2), y: 86, class: "krm-mikro", fill: RENK.isik3, metin: "temsilî eğri" }, s);
 
   el("line", { x1: X0, x2: X1, y1: TABAN_Y, y2: TABAN_Y, stroke: "rgba(236, 232, 225, 0.24)", "stroke-width": 1 }, s);
 
@@ -930,11 +930,11 @@ function kirmizi(kok) {
   const sizintiNot = el("text", { x: colX + colW / 2, y: colY - 10, "text-anchor": "middle", fill: RENK.toz, class: "krm-mikro", metin: "" }, s);
 
   el("text", { x: colX + colW / 2, y: TABAN_Y + 22, "text-anchor": "middle", fill: RENK.isik, metin: "çıktı" }, s);
-  el("text", { x: colX + colW / 2, y: TABAN_Y + 36, "text-anchor": "middle", class: "zayif", metin: "Hα eşdeğeri" }, s);
-  el("text", { x: colX + colW / 2, y: TABAN_Y + 49, "text-anchor": "middle", class: "krm-mikro", fill: RENK.isik3, metin: "temsilî" }, s);
+  const ciktiAlt1 = el("text", { x: colX + colW / 2, y: TABAN_Y + 36, "text-anchor": "middle", class: "zayif", metin: "Hα eşdeğeri" }, s);
+  const ciktiAlt2 = el("text", { x: colX + colW / 2, y: TABAN_Y + 49, "text-anchor": "middle", class: "krm-mikro", fill: RENK.isik3, metin: "temsilî" }, s);
 
-  el("text", { x: X0, y: 304, class: "formul", fill: RENK.isik2, metin: "q = M⁻¹ · v" }, s);
-  el("text", { x: X0, y: 319, class: "krm-mikro", fill: RENK.isik3, metin: "sızıntı yönü · prior yok" }, s);
+  const formulYazi = el("text", { x: X0, y: 304, class: "formul", fill: RENK.isik2, metin: "q = M⁻¹ · v" }, s);
+  const formulAlt = el("text", { x: X0, y: 319, class: "krm-mikro", fill: RENK.isik3, metin: "sızıntı yönü · prior yok" }, s);
 
   const damgaKonum = el("g", { transform: "translate(328 320)" }, s);
   const damga = el("g", { class: "krm-damga" }, damgaKonum);
@@ -962,6 +962,32 @@ function kirmizi(kok) {
   let elleDegisti = false;
   let darbeGuc = 0;
   let svgKutu = null;
+  let vbH = 392;
+  let sonDurumAnahtar = "";
+  const darMedya = window.matchMedia("(max-width: 600px)");
+
+  const darYerlesim = () => {
+    const dar = darMedya.matches;
+    vbH = dar ? 428 : 392;
+    s.setAttribute("viewBox", `0 0 560 ${vbH}`);
+    nmEtiket.setAttribute("x", String(dar ? X1 + 4 : X1));
+    nmEtiket.setAttribute("text-anchor", dar ? "start" : "end");
+    rBaslik.setAttribute("x", String(dar ? X0 : X(641.2)));
+    rBaslik.setAttribute("y", dar ? "68" : "74");
+    rAltEtiket.setAttribute("x", String(dar ? X0 : X(641.2)));
+    rAltEtiket.setAttribute("y", dar ? "87" : "86");
+    siiTutamac.etiket.setAttribute("x", String(dar ? siiTutamac.x - 14 : siiTutamac.x));
+    siiTutamac.etiket.setAttribute("y", dar ? "5" : "-22");
+    siiTutamac.etiket.setAttribute("text-anchor", dar ? "end" : "middle");
+    ciktiAlt1.setAttribute("y", String(dar ? TABAN_Y + 42 : TABAN_Y + 36));
+    ciktiAlt2.setAttribute("y", String(dar ? TABAN_Y + 61 : TABAN_Y + 49));
+    formulYazi.setAttribute("y", dar ? "306" : "304");
+    formulAlt.setAttribute("y", dar ? "328" : "319");
+    damgaKonum.setAttribute("transform", dar ? "translate(412 342)" : "translate(328 320)");
+    durumYazi.setAttribute("y", dar ? "392" : "376");
+    sonDurumAnahtar = "";
+  };
+  darYerlesim();
 
   const egim = egimBagla(kap, duzlem, 3.0);
 
@@ -1011,9 +1037,23 @@ function kirmizi(kok) {
     rYolEl.setAttribute("stroke", darbeGuc > 0.05 ? "rgba(255, 130, 144, 0.85)" : "rgba(255, 79, 97, 0.42)");
 
     kok.classList.toggle("abstain-aktif", hesap.abstain);
-    durumYazi.textContent = hesap.abstain
-      ? "[N II] için güvenilir aralık yok → temiz Hα sayısı verilmez"
-      : "ek çizgiler zayıfken bile kırmızı çıktı bir karışımdır";
+    const dar = darMedya.matches;
+    const durumAnahtar = `${dar ? "d" : "g"}-${hesap.abstain ? 1 : 0}`;
+    if (durumAnahtar !== sonDurumAnahtar) {
+      sonDurumAnahtar = durumAnahtar;
+      if (dar) {
+        durumYazi.textContent = "";
+        const [s1, s2] = hesap.abstain
+          ? ["[N II] için güvenilir aralık yok", "→ temiz Hα sayısı verilmez"]
+          : ["ek çizgiler zayıfken bile", "kırmızı çıktı bir karışımdır"];
+        el("tspan", { x: X0, dy: "0", metin: s1 }, durumYazi);
+        el("tspan", { x: X0, dy: "22", metin: s2 }, durumYazi);
+      } else {
+        durumYazi.textContent = hesap.abstain
+          ? "[N II] için güvenilir aralık yok → temiz Hα sayısı verilmez"
+          : "ek çizgiler zayıfken bile kırmızı çıktı bir karışımdır";
+      }
+    }
     bilgiEl.textContent = hesap.abstain
       ? "PRIOR YOK → ABSTAIN · KARIŞIM TEMSİLÎ"
       : "EK ÇİZGİLER DÜŞÜK · ÇIKTI YİNE DE KARIŞIM (TEMSİLÎ)";
@@ -1028,7 +1068,7 @@ function kirmizi(kok) {
 
   const clientYdenDuzey = (clientY, maksCarpan) => {
     if (!svgKutu || !svgKutu.height) svgKutu = s.getBoundingClientRect();
-    const svgY = ((clientY - svgKutu.top) / svgKutu.height) * 392;
+    const svgY = ((clientY - svgKutu.top) / svgKutu.height) * vbH;
     const h = (TABAN_Y - svgY) / (MAX_H * maksCarpan);
     return sinirla(h, 0, 1);
   };
@@ -1100,6 +1140,12 @@ function kirmizi(kok) {
   const niiTus = tutamacKlavye("nii");
   const siiTus = tutamacKlavye("sii");
 
+  const onResize = () => {
+    svgKutu = null;
+    darYerlesim();
+    ciz(0);
+  };
+
   niiTutamac.g.addEventListener("pointerdown", niiBas);
   siiTutamac.g.addEventListener("pointerdown", siiBas);
   niiTutamac.g.addEventListener("keydown", niiTus);
@@ -1108,6 +1154,7 @@ function kirmizi(kok) {
   window.addEventListener("pointermove", surukle);
   window.addEventListener("pointerup", bitir);
   window.addEventListener("pointercancel", bitir);
+  window.addEventListener("resize", onResize, { passive: true });
 
   ciz(0);
 
@@ -1154,6 +1201,7 @@ function kirmizi(kok) {
       window.removeEventListener("pointermove", surukle);
       window.removeEventListener("pointerup", bitir);
       window.removeEventListener("pointercancel", bitir);
+      window.removeEventListener("resize", onResize);
     },
   };
 }

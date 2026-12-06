@@ -1,5 +1,5 @@
-import { azHareket } from "../lib/rastgele.js?v=20261127a";
-import { SOZLER } from "./ais-maskot.js?v=20261127a";
+import { azHareket } from "../lib/rastgele.js?v=20261206a";
+import { SOZLER } from "./ais-maskot.js?v=20261206a";
 
 const UST = 2597;
 const ESIKLER = [
@@ -81,6 +81,13 @@ class MaskotEvrim extends HTMLElement {
         const etkin = k.dataset.fazKart === faz;
         k.classList.toggle("etkin", etkin);
         k.setAttribute("aria-pressed", String(etkin));
+      }
+
+      const serit = kartlar[0]?.parentElement;
+      const etkinKart = kartlar.find((k) => k.classList.contains("etkin"));
+      if (serit && etkinKart && serit.scrollWidth > serit.clientWidth + 1) {
+        const hedefSol = etkinKart.offsetLeft - (serit.clientWidth - etkinKart.offsetWidth) / 2;
+        serit.scrollTo({ left: Math.max(0, hedefSol), behavior: azHareket() ? "auto" : "smooth" });
       }
     };
 

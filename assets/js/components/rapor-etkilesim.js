@@ -1,10 +1,21 @@
-import { NS } from "../lib/svg.js?v=20261127a";
-import { azHareket } from "../lib/rastgele.js?v=20261127a";
+import { NS } from "../lib/svg.js?v=20261206a";
+import { azHareket } from "../lib/rastgele.js?v=20261206a";
 
 function svgEl(ad, oz = {}) {
   const d = document.createElementNS(NS, ad);
   for (const [k, v] of Object.entries(oz)) d.setAttribute(k, String(v));
   return d;
+}
+
+function kaydirIpucuBagla(kap) {
+  if (!kap || kap._kaydirIpucuBagli) return;
+  kap._kaydirIpucuBagli = true;
+  const guncelle = () => {
+    kap.classList.toggle("sonda", kap.scrollLeft + kap.clientWidth >= kap.scrollWidth - 4);
+  };
+  kap.addEventListener("scroll", guncelle, { passive: true });
+  window.addEventListener("resize", guncelle, { passive: true });
+  requestAnimationFrame(guncelle);
 }
 
 function hudKur(kap, ipucuMetin, onceEl = null) {
@@ -175,6 +186,51 @@ function sinyalOlceriKur() {
   }
 }
 
+function bolumEtiketDonusuKur() {
+  const ic = document.querySelector(".icindekiler");
+  if (!ic) return;
+  const icBaslik = ic.querySelector(":scope > .veri")?.textContent?.trim() || "";
+  const etiketler = [...document.querySelectorAll(".metin .bolum-etiket")];
+  if (!etiketler.length) return;
+  const darSorgu = matchMedia("(max-width: 960px)");
+
+  const esitle = () => {
+    const dar = darSorgu.matches;
+    for (const p of etiketler) {
+      if (dar) {
+        p.setAttribute("role", "link");
+        p.setAttribute("tabindex", "0");
+        if (icBaslik) {
+          p.setAttribute("aria-label", `${p.textContent.trim()} · ${icBaslik}`);
+        }
+      } else {
+        p.removeAttribute("role");
+        p.removeAttribute("tabindex");
+        p.removeAttribute("aria-label");
+      }
+    }
+  };
+
+  const don = () => {
+    if (!darSorgu.matches) return;
+    ic.scrollIntoView({ behavior: azHareket() ? "auto" : "smooth", block: "start" });
+  };
+
+  for (const p of etiketler) {
+    p.addEventListener("click", don);
+    p.addEventListener("keydown", (e) => {
+      if (!darSorgu.matches) return;
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        don();
+      }
+    });
+  }
+
+  esitle();
+  darSorgu.addEventListener?.("change", esitle);
+}
+
 function kanitDarbeleriKur() {
   document.querySelectorAll(".kanit").forEach((fig) => {
     if (typeof fig.aisDarbe === "function") return;
@@ -197,6 +253,7 @@ function rollerKur() {
   const s = fig?.querySelector("svg.ekip-svg");
   if (!fig || !s) return;
 
+  kaydirIpucuBagla(fig.querySelector(".ekip-kaydir"));
   s.setAttribute("tabindex", "0");
   const { metin, ipucu } = hudKur(fig, "adıma dokun · kayıt izi ve döngü", fig.querySelector("figcaption"));
 
@@ -293,7 +350,8 @@ function rollerKur() {
       fill: "transparent",
       class: "rk-hit",
     });
-    hit.addEventListener("pointerenter", () => {
+    hit.addEventListener("pointerenter", (e) => {
+      if (e.pointerType !== "mouse") return;
       aktif = a.i;
       ipucu.classList.add("sakin");
       guncelle();
@@ -307,7 +365,8 @@ function rollerKur() {
     s.appendChild(hit);
   });
 
-  s.addEventListener("pointerleave", () => {
+  s.addEventListener("pointerleave", (e) => {
+    if (e.pointerType !== "mouse") return;
     aktif = null;
     guncelle();
   });
@@ -337,6 +396,7 @@ function botlarKur() {
   const s = fig?.querySelector("svg.ekip-svg");
   if (!fig || !s) return;
 
+  kaydirIpucuBagla(fig.querySelector(".ekip-kaydir"));
   s.setAttribute("tabindex", "0");
   const { metin, ipucu } = hudKur(fig, "satırda gezdir · son satıra dokun (%38 ↔ %0)", fig.querySelector("figcaption"));
 
@@ -435,7 +495,8 @@ function botlarKur() {
       fill: "transparent",
       class: r.gecisVar ? "rk-hit rk-hit-gecis" : "rk-hit",
     });
-    hit.addEventListener("pointerenter", () => {
+    hit.addEventListener("pointerenter", (e) => {
+      if (e.pointerType !== "mouse") return;
       aktif = r.i;
       ipucu.classList.add("sakin");
       guncelle();
@@ -455,7 +516,8 @@ function botlarKur() {
     s.appendChild(hit);
   });
 
-  s.addEventListener("pointerleave", () => {
+  s.addEventListener("pointerleave", (e) => {
+    if (e.pointerType !== "mouse") return;
     aktif = null;
     guncelle();
   });
@@ -570,6 +632,7 @@ function geceKur() {
   const s = fig?.querySelector("svg.ekip-svg");
   if (!fig || !s) return;
 
+  kaydirIpucuBagla(fig.querySelector(".ekip-kaydir"));
   s.setAttribute("tabindex", "0");
   const cap = fig.querySelector("figcaption");
   const { metin, ipucu } = hudKur(fig, "gün çubuklarında gezdir · Fable dönemine dokun", cap);
@@ -666,7 +729,8 @@ function geceKur() {
       fill: "transparent",
       class: "rk-hit",
     });
-    hit.addEventListener("pointerenter", () => {
+    hit.addEventListener("pointerenter", (e) => {
+      if (e.pointerType !== "mouse") return;
       aktif = c.i;
       ipucu.classList.add("sakin");
       guncelle();
@@ -693,7 +757,8 @@ function geceKur() {
     s.appendChild(fHit);
   }
 
-  s.addEventListener("pointerleave", () => {
+  s.addEventListener("pointerleave", (e) => {
+    if (e.pointerType !== "mouse") return;
     aktif = null;
     guncelle();
   });
@@ -725,6 +790,7 @@ function kesintiKur() {
   const s = fig?.querySelector("svg.ekip-svg");
   if (!fig || !s) return;
 
+  kaydirIpucuBagla(fig.querySelector(".ekip-kaydir"));
   s.setAttribute("tabindex", "0");
   const { metin, ipucu } = hudKur(fig, "bloklarda gezdir · alttaki göstergeye dokun", fig.querySelector("figcaption"));
 
@@ -824,7 +890,8 @@ function kesintiKur() {
 
   bloklar.forEach((b, idx) => {
     b.el.classList.add("rk-etkilesimli");
-    b.el.addEventListener("pointerenter", () => {
+    b.el.addEventListener("pointerenter", (e) => {
+      if (e.pointerType !== "mouse") return;
       aktifBlok = idx;
       ipucu.classList.add("sakin");
       guncelle();
@@ -865,7 +932,8 @@ function kesintiKur() {
     s.appendChild(hit);
   });
 
-  s.addEventListener("pointerleave", () => {
+  s.addEventListener("pointerleave", (e) => {
+    if (e.pointerType !== "mouse") return;
     aktifBlok = null;
     guncelle();
   });
@@ -893,6 +961,7 @@ function kesintiKur() {
 
 fitsKur();
 sinyalOlceriKur();
+bolumEtiketDonusuKur();
 kanitDarbeleriKur();
 
 if (document.body.dataset.sayfa === "ais-002-03") {

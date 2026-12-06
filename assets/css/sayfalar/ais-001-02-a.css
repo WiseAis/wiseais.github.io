@@ -468,6 +468,18 @@
   -webkit-user-select: none;
 }
 
+@media (pointer: coarse) {
+  .sahne-sentetik .sn-paneller {
+    touch-action: pan-y;
+  }
+
+  .sahne-spektrum .sp-m-sutun-btn {
+    min-height: 44px;
+    display: grid;
+    place-items: center;
+  }
+}
+
 .sahne-sentetik .sn-panel {
   position: relative;
   display: grid;
@@ -800,8 +812,12 @@
   }
 
   .sahne-piksel .pk-cubuk-satir {
-    grid-template-columns: 3.1rem 1fr 2.4rem auto;
+    grid-template-columns: 3.7rem 1fr 2.4rem auto;
     gap: 0.4rem;
+  }
+
+  .sahne-piksel .pk-cubuk-satir b {
+    white-space: nowrap;
   }
 
   .sahne-sentetik .sn-govde {
@@ -818,6 +834,36 @@
 
   .sahne-komsuluk .km-gercek-sayi {
     font-size: 0.75rem;
+  }
+
+  .sahne-spektrum .a1a-ipucu,
+  .sahne-piksel .a1a-ipucu,
+  .sahne-sentetik .a1a-ipucu,
+  .sahne-komsuluk .a1a-ipucu,
+  .sahne-spektrum .sp-m-sutun-btn,
+  .sahne-spektrum .sp-m-hucre,
+  .sahne-piksel .pk-bulucu-ad,
+  .sahne-piksel .pk-bulucu-alt,
+  .sahne-piksel .pk-kirp-not,
+  .sahne-sentetik .sn-ad,
+  .sahne-sentetik .sn-olcek,
+  .sahne-sentetik .sn-bar,
+  .sahne-komsuluk .km-lejant {
+    font-size: 0.6875rem;
+  }
+
+  .sahne-spektrum svg text,
+  .sahne-komsuluk svg text {
+    font-size: clamp(10px, calc(10.5px / var(--svg-k, 0.62)), 19px);
+  }
+
+  .sahne-spektrum .sp-cizgi-etiket,
+  .sahne-komsuluk .km-kumpas-yazi {
+    font-size: clamp(10px, calc(10.5px / var(--svg-k, 0.62)), 19px);
+  }
+
+  .sahne-spektrum .sp-kil-rozet text {
+    font-size: clamp(9.5px, calc(10px / var(--svg-k, 0.62)), 17.5px);
   }
 }
 

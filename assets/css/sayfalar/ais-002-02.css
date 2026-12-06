@@ -1121,13 +1121,19 @@ body[data-sayfa="ais-002-02"] #son::before {
   :is(.sahne-ates, .sahne-gorev, .sahne-kis, .sahne-lider, .sahne-merdiven) .krl-ust,
   :is(.sahne-ates, .sahne-gorev, .sahne-kis, .sahne-lider, .sahne-merdiven) .krl-alt {
     padding-inline: 0;
-    font-size: 0.625rem;
+    font-size: 0.6875rem;
     letter-spacing: 0.06em;
   }
 
   :is(.sahne-ates, .sahne-gorev, .sahne-kis, .sahne-lider, .sahne-merdiven) .krl-etiket-pul {
-    font-size: 0.5625rem;
-    padding: 0.1rem 0.34rem;
+    font-size: 0.6875rem;
+    padding: 0.12rem 0.38rem;
+  }
+
+  .sahne-gorev .krl-depo-pul,
+  .sahne-kis .krl-kis-sabit,
+  .sahne-lider .krl-balon-ust {
+    font-size: 0.6875rem;
   }
 
   .sahne-lider .krl-balon {
